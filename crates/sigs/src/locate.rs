@@ -819,7 +819,13 @@ pub const LOCATORS: &[Locator] = &[
    Locator {
       name:     "commands",
       families: DESKTOP,
-      run:      |ix| commands::commands(ix).map(|found| format!("{found:x?}")),
+      run:      |ix| {
+         let found = commands::commands(ix);
+         if commands::absent(&found) {
+            return Ok(commands::ABSENT.to_owned());
+         }
+         found.map(|found| format!("{found:x?}"))
+      },
    },
    #[cfg(desktop_locators)]
    Locator {

@@ -29,6 +29,20 @@ pub struct Commands {
 
 /// The runner's future polls in `client/src/command.rs`.
 const RUNNER_SOURCE: &str = "client/src/command.rs";
+/// The command whose entry leads to the pending reply getter.
+const PENDING_REPLY: &[u8] = b"get_pending_reply";
+/// What [`commands`] answers on a build without the command registry:
+/// Windows 2.0.101081 dropped `client/src/command.rs` with the registry's
+/// whole table (`get_draft`, `get_pending_reply`, the `conjure_*` commands).
+pub const ABSENT: &str = "none on this build, which has no named command registry";
+
+/// Whether [`commands`] failed because the build has no command registry,
+/// not because it failed to read one.
+#[must_use]
+pub fn absent(found: &Found<Commands>) -> bool {
+   matches!(found, Err(err) if err == ABSENT)
+}
+
 /// `Box<dyn Future>` vtables: drop, size, align, then `poll`.
 const POLL: usize = 0x18;
 const ALIGN: usize = 0x10;
@@ -46,8 +60,11 @@ const ALIGN: usize = 0x10;
 /// poll:  mov rsi, [state + args]; ..; mov rcx, rsi; call store function
 /// ```
 pub fn commands(ix: &Index<'_>) -> Found<Commands> {
-   let runners = ix
-      .source(RUNNER_SOURCE)
+   let sources = ix.source(RUNNER_SOURCE);
+   if sources.is_empty() && entries(ix, PENDING_REPLY).is_empty() {
+      return Err(ABSENT.to_owned());
+   }
+   let runners = sources
       .iter()
       .flat_map(|poll| future_vtables(ix, poll.start))
       .flat_map(|vtable| {
@@ -66,7 +83,7 @@ pub fn commands(ix: &Index<'_>) -> Found<Commands> {
       [runner] => *runner,
       runners => return Err(format!("command runners: {runners:x?}")),
    };
-   let getters = entries(ix, b"get_pending_reply")
+   let getters = entries(ix, PENDING_REPLY)
       .into_iter()
       .filter_map(|entry| store_call(ix, entry))
       .collect::<Vec<_>>();
