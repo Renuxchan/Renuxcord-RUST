@@ -31,6 +31,12 @@ use crate::{
 
 /// Room the runtime reserves for a hosted menu item.
 pub const ITEM_CAP: usize = 0x200;
+/// The type whose `Serialize` names the fields [`gif_item`] reads.
+const GIF_ITEM: &[u8] = b"GifItem";
+/// What [`gif_item`] answers on a build that names no `GifItem`: Windows
+/// 2.0.101081 dropped its `Serialize` and has no `Debug` for it, so nothing
+/// places its fields and presses carry only the URL.
+pub const ITEM_ABSENT: &str = "none on this build, which names no GifItem fields";
 /// Room the runtime reserves for a hosted `ContextMenu`.
 pub const MENU_CAP: usize = 0x200;
 /// Room the runtime reserves for an item's entry, which takes the handler.
@@ -347,6 +353,9 @@ fn push_sizes(ix: &Index<'_>, push: usize) -> Found<(usize, usize)> {
 /// From build 100825 the render borrows the GIF as its fourth argument, and
 /// each caller clones it into a local and moves that into the slot it passes.
 pub fn gif_item(ix: &Index<'_>) -> Found<GifItem> {
+   if ix.text(GIF_ITEM).is_empty() {
+      return Err(ITEM_ABSENT.to_owned());
+   }
    let [out, first, _, fourth] = args(ix)?;
    let names: [&[u8]; 6] = [b"url", b"src", b"gif_src", b"width", b"height", b"video"];
    let fields = serde_layout::serializer(ix, b"GifItem", &names)?.steps();

@@ -234,7 +234,9 @@ pub struct MessageBody {
 /// The function `render_row` calls that loads the `message-edited-` template.
 ///
 /// Its head loads the id off the first argument, and the colors' address is
-/// taken off the second, or a copy of it reloaded from the stack.
+/// taken off the second, or a copy of it reloaded from the stack. Both are
+/// read past any early return's epilogue, which 2.0.101081 puts ahead of the
+/// id load.
 pub fn message_body(ix: &Index<'_>, render_row: usize) -> Found<MessageBody> {
    const HEAD: usize = 0x60;
    const BLOCK: usize = 0x100;
@@ -267,10 +269,10 @@ pub fn message_body(ix: &Index<'_>, render_row: usize) -> Found<MessageBody> {
          .one("message body builder")?
    };
    let flat = func.flat_steps();
-   let head = &flat[..flat.len().min(HEAD)];
+   let head = without_restores(ix.isa, &flat[..flat.len().min(HEAD)]);
 
    let mut message_id = None;
-   flow::follow(ix.isa, head, message, |step, holds| {
+   flow::follow(ix.isa, &head, message, |step, holds| {
       if let Op::Load {
          base,
          offset,
@@ -311,9 +313,10 @@ pub fn message_body(ix: &Index<'_>, render_row: usize) -> Found<MessageBody> {
 }
 
 /// `steps` without the loads that put a register back from the slot the
-/// prologue saved it in. macOS 100825 returns early before taking the colors'
-/// address, and its epilogue would otherwise end the copy the body keeps of
-/// an argument in a callee-saved register.
+/// prologue saved it in, and without x86's epilogue `pop`s. macOS 100825
+/// returns early before taking the colors' address, and Windows 2.0.101081
+/// before loading the id, and the epilogue would otherwise end the copy the
+/// body keeps of an argument in a callee-saved register.
 fn without_restores(isa: Isa, steps: &[Step]) -> Vec<Step> {
    const PROLOGUE: usize = 16;
    let sp = isa.sp();
@@ -354,9 +357,14 @@ fn without_restores(isa: Isa, steps: &[Step]) -> Vec<Step> {
          _ => false,
       }
    };
+   // A `pop` lowers to `Op::Imm` when it ends a `push imm` that sets a
+   // register, so only the others restore one.
+   let pops = |step: &Step| {
+      matches!(step.native, Native::X86(iced_x86::Mnemonic::Pop)) && step.op == Op::Other
+   };
    steps
       .iter()
-      .filter(|step| !restores(step))
+      .filter(|step| !restores(step) && !pops(step))
       .copied()
       .collect()
 }
@@ -424,7 +432,13 @@ fn entry(ix: &Index<'_>, serialize: &Func<'_>) -> Found<usize> {
       .callers()
       .filter(|func| {
          let steps = func.steps();
-         let Some((last, body)) = steps.split_last() else {
+         // A Windows leaf the index ends at the next listed function keeps the
+         // `int3`s padding up to it.
+         let used = steps
+            .iter()
+            .rposition(|step| !matches!(step.native, Native::X86(iced_x86::Mnemonic::Int3)))
+            .map_or(0, |last| last + 1);
+         let Some((last, body)) = steps[..used].split_last() else {
             return false;
          };
          let writes = body.iter().fold(0_u32, |mask, step| mask | step.writes);
@@ -451,13 +465,14 @@ fn entry(ix: &Index<'_>, serialize: &Func<'_>) -> Found<usize> {
 
 /// `<Message as Serialize>::serialize` into a `serde_json` writer, and the
 /// allocator's free for the bytes it writes, which arm64 builds call in place
-/// of [`MessageJson`].
+/// of [`MessageJson`], as do x86-64 builds from 2.0.101081, which store
+/// messages through the writer and no longer build a `Value`.
 #[derive(Clone, Copy, Debug, serde::Serialize, serde::Deserialize)]
 pub struct MessageWriter {
-   /// `fn(x0 &Message, x1 &mut Serializer<&mut Vec<u8>>) -> x0
-   /// Option<Box<Error>>`.
+   /// `fn(&Message, &mut Serializer<&mut Vec<u8>>) -> Option<Box<Error>>`,
+   /// in the first two argument registers and the return register.
    pub serialize:  usize,
-   /// `__rust_dealloc(x0 ptr, x1 size, x2 align)`.
+   /// `__rust_dealloc(ptr, size, align)`.
    pub dealloc:    usize,
    /// The message's id, the first field it writes.
    pub message_id: usize,
@@ -467,8 +482,9 @@ pub struct MessageWriter {
 ///
 /// The serializer is the one function loading `"mention_everyone"` whose
 /// first strings are `{` and the `id` key, with `channel_id` and `guild_id`
-/// keys and no `kind`. It moves its base once (`ldr xT, [xB, #w]!`)
-/// and passes `&message.id` as `add x3, xB, #id`.
+/// keys and no `kind`. On arm64 it moves its base once (`ldr xT, [xB, #w]!`)
+/// and passes `&message.id` as `add x3, xB, #id`; on x86-64 it passes
+/// `&message.id` in the value register of the `id` key's call.
 pub fn message_writer(ix: &Index<'_>) -> Found<MessageWriter> {
    let mut loaders = ix
       .text(b"mention_everyone")
@@ -484,13 +500,20 @@ pub fn message_writer(ix: &Index<'_>) -> Found<MessageWriter> {
    let &[(serialize, message_id)] = found.as_slice() else {
       return Err(format!("{} Message serializers", found.len()));
    };
-   Ok(MessageWriter {
-      serialize: entry(ix, &ix.func(serialize)?)?,
-      dealloc: dealloc(ix).or_else(|err| {
+   let dealloc = if matches!(ix.isa, Isa::X86_64 { .. }) {
+      super::http::http_transport(ix)?
+         .host_dealloc
+         .ok_or("__rust_dealloc not found")?
+   } else {
+      dealloc(ix).or_else(|err| {
          // Newer macOS builds' string drops don't single it out.
          let gpui = super::gpui::gpui(ix).map_err(|_| err)?;
          super::http::host_allocator(ix, gpui.alloc_or_oom).map(|(_, dealloc)| dealloc)
-      })?,
+      })?
+   };
+   Ok(MessageWriter {
+      serialize: entry(ix, &ix.func(serialize)?)?,
+      dealloc,
       message_id,
    })
 }
@@ -498,12 +521,15 @@ pub fn message_writer(ix: &Index<'_>) -> Found<MessageWriter> {
 /// `(func, message_id)` when `func` is the serializer.
 fn serializer(ix: &Index<'_>, func: &Func<'_>) -> Option<(usize, usize)> {
    let code = func.flat_steps();
+   // An arm64 `adrp` is the page of the `add` after it: only the pair's
+   // address counts.
    let loads = code
       .iter()
       .enumerate()
       .filter_map(|(at, step)| {
          match (step.op, step.native) {
             (Op::Addr { target, .. }, Native::Arm64(Insn::AddImm { .. })) => Some((at, target)),
+            (Op::Addr { target, .. }, Native::X86(_)) => Some((at, target)),
             _ => None,
          }
       })
@@ -523,6 +549,17 @@ fn serializer(ix: &Index<'_>, func: &Func<'_>) -> Option<(usize, usize)> {
       && !has(b"kind"))
    {
       return None;
+   }
+   if matches!(ix.isa, Isa::X86_64 { .. }) {
+      // The value argument of the first call after the `id` key, measured
+      // from the message the first argument points to.
+      let message = ix.isa.arg(0)?;
+      let value = usize::from(ix.isa.arg(3)?);
+      let call = *id_at + code[*id_at..].iter().position(flow::calls)?;
+      let seeded = super::seeded_steps(ix, code[..=call].to_vec(), &[(message, 0)]);
+      let regs = super::regs_of(ix, &seeded);
+      let id = super::arg_offset(regs.last()?[value])?;
+      return Some((func.start, usize::try_from(id).ok()?));
    }
    let (moved, base) = code.iter().take(16).find_map(|step| {
       match step.native {

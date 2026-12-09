@@ -72,11 +72,15 @@ pub fn serializer<'a>(ix: &'a Index<'a>, name: &[u8], fields: &[&[u8]]) -> Found
    match serializers(ix, name, fields)?[..] {
       [one] => Ok(one),
       ref many => {
-         Err(format!(
-            "{} {} serializers",
-            many.len(),
-            String::from_utf8_lossy(name)
-         ))
+         let what = String::from_utf8_lossy(name);
+         // 2.0.101081 dropped some types' serializers and Debug impls, and
+         // with them every mention of their names.
+         let unnamed = if ix.text(name).is_empty() {
+            ", and nothing in this build names the type"
+         } else {
+            ""
+         };
+         Err(format!("{} {what} serializers{unnamed}", many.len()))
       },
    }
 }

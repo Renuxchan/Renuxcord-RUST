@@ -2,10 +2,9 @@
 //!
 //! The slider keeps no value of its own: `Slider::new` takes the id and an
 //! `&Entity<SliderState>`, which it clones, and dragging writes the state's
-//! value and notifies it. Read off the saturation slider in the theme menu,
-//! which calls `new` with its id as a literal, and off the functions naming
-//! `SliderState`, which make one through `cx.new` and `SliderState::new(min,
-//! max, value)`.
+//! value and notifies it. Read off a slider whose page calls `new` with its
+//! id as a literal, and off the functions naming `SliderState`, which make one
+//! through `cx.new` and `SliderState::new(min, max, value)`.
 
 use phoenix_hook::arm64::Insn;
 
@@ -35,7 +34,16 @@ use crate::{
    },
 };
 
-const ANCHOR: &[u8] = b"menu-saturation";
+/// Slider ids pages pass to `new` as literals, tried in order. The theme
+/// menu's saturation slider is gone from 2.0.101081; the voice widget's,
+/// soundboard's and clip editor's are on every build since 2498, which keeps
+/// copies of `new` that are the same code.
+const ANCHORS: [&[u8]; 4] = [
+   b"menu-saturation",
+   b"voice-widget-max-users-displayed",
+   b"soundboard-volume-slider",
+   b"clips-editor-volume-slider",
+];
 /// The tail of the state's type name (`leyline::slider::value::SliderState`
 /// on 100825), which the functions holding one name.
 const STATE: &[u8] = b"::SliderState";
@@ -94,16 +102,9 @@ pub struct StateLayout {
 /// The builders, or `None` on a build that inlines `new`, which then has
 /// none to call.
 pub fn slider(ix: &Index<'_>) -> Found<Option<Slider>> {
-   let (page, hit, calls) = anchored_calls(ix, ANCHOR)?;
-   if inlined(ix, &page, hit) {
+   let Some(new) = slider_new(ix)? else {
       return Ok(None);
-   }
-   let len = u64::try_from(ANCHOR.len()).map_err(|err| err.to_string())?;
-   let new = calls
-      .iter()
-      .find(|call| is_addr(call.args[0], hit) && call.args[1] == Val::Imm(len))
-      .ok_or_else(|| format!("{page:?} doesn't make a Slider"))?
-      .callee;
+   };
    let (into_any, size) = fields::into_any(ix, "slider::Slider")?;
    let built = extent(ix, new, 8)?;
    if built > size {
@@ -124,6 +125,38 @@ pub fn slider(ix: &Index<'_>) -> Found<Option<Slider>> {
       state_new,
       state,
    }))
+}
+
+/// `Slider::new`, from the first page of [`ANCHORS`] this build has that calls
+/// it with the id. `None` when every such page builds its slider inline.
+fn slider_new(ix: &Index<'_>) -> Found<Option<usize>> {
+   let mut inlines = false;
+   let mut missed = Vec::new();
+   for anchor in ANCHORS {
+      let (page, hit, calls) = match anchored_calls(ix, anchor) {
+         Ok(found) => found,
+         Err(err) => {
+            missed.push(err);
+            continue;
+         },
+      };
+      if inlined(ix, &page, hit) {
+         inlines = true;
+         continue;
+      }
+      let len = u64::try_from(anchor.len()).map_err(|err| err.to_string())?;
+      match calls
+         .iter()
+         .find(|call| is_addr(call.args[0], hit) && call.args[1] == Val::Imm(len))
+      {
+         Some(call) => return Ok(Some(call.callee)),
+         None => missed.push(format!("{page:?} doesn't make a Slider")),
+      }
+   }
+   if inlines {
+      return Ok(None);
+   }
+   Err(missed.join("; "))
 }
 
 /// `new`'s run of 8 `bool`s, zeroed but for the last, `percent`: the first

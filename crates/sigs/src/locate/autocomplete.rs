@@ -36,6 +36,12 @@ use crate::{
 };
 
 const STRING: usize = 3 * size_of::<u64>();
+/// The suggestion type whose `Serialize` places the fields the runtime writes.
+const ITEM: &[u8] = b"AutocompleteItem";
+/// What [`autocomplete`] answers on a build that names no `AutocompleteItem`:
+/// Windows 2.0.101081 dropped its `Serialize` and has no `Debug` for it, and
+/// the runtime writes whole items, so suggestions stay off there.
+pub const ABSENT: &str = "none on this build, which names no AutocompleteItem fields";
 
 #[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct Autocomplete {
@@ -71,6 +77,9 @@ fn ranges(size: usize, fields: &mut [(usize, usize)]) -> Found<()> {
 /// slot. The original slot is saved in the prologue and receives the final
 /// state copy.
 pub fn autocomplete(ix: &Index<'_>) -> Found<Autocomplete> {
+   if ix.text(ITEM).is_empty() {
+      return Err(ABSENT.to_owned());
+   }
    let func = builder(ix)?;
    let build = func.start;
    if crate::locate::stack_arity(ix, &func) != Some(12) {

@@ -146,32 +146,32 @@ pub struct RichTextFocus {
 
 /// The caret observer clones its editor's `WeakEntity`, then tests
 /// `FocusHandle::is_focused(&state.handle, window)`, which compares the
-/// handle's id with the window's.
+/// handle's id with the window's. Windows 2.0.101081 moved the test into a
+/// method taking `(state, window, cx)`, which the observer closure calls
+/// with the window it takes from its captures.
 pub fn focus(ix: &Index<'_>) -> Found<RichTextFocus> {
-   let observer = ix
+   let body = ix
       .literal(b"caret focus state changed")
       .one("rich-text caret focus change")?;
    let window = parameter(ix, 0).field(0, 8).field(0, 8);
+   let mut tests = focus_tests(ix, &body, &parameter(ix, 1), &window);
+   let observer = if tests.is_empty() {
+      tests = focus_tests(ix, &body, &parameter(ix, 0), &parameter(ix, 1));
+      closure(ix, &body, &window)?
+   } else {
+      body
+   };
    let mut clones = Vec::new();
-   let mut tests = Vec::new();
    trace(ix, &steps(ix, &observer), |step, regs| {
       let Op::Call(target) = step.op else { return };
-      if argument(ix, regs, 1) == window
-         && let Expr::Offset(state, handle) = argument(ix, regs, 0)
-         && *state == parameter(ix, 1)
-         && let Ok(handle) = usize::try_from(handle)
-      {
-         tests.push((handle, target));
-      } else {
-         // arm64 returns the clone through x8, so its source comes first.
-         for source in [0, 1] {
-            if let Expr::Field(captures, entity, 8) = argument(ix, regs, source)
-               && *captures == parameter(ix, 0)
-               && entity > 0
-               && let Ok(entity) = usize::try_from(entity)
-            {
-               clones.push((entity, target, usize::from(source)));
-            }
+      // arm64 returns the clone through x8, so its source comes first.
+      for source in [0, 1] {
+         if let Expr::Field(captures, entity, 8) = argument(ix, regs, source)
+            && *captures == parameter(ix, 0)
+            && entity > 0
+            && let Ok(entity) = usize::try_from(entity)
+         {
+            clones.push((entity, target, usize::from(source)));
          }
       }
    });
@@ -203,6 +203,65 @@ pub fn focus(ix: &Index<'_>) -> Found<RichTextFocus> {
       handle,
       focused: focused.ok_or("window focus read")?,
    })
+}
+
+/// `FocusHandle::is_focused(&state.handle, window)` among `func`'s calls, with
+/// the handle's offset in `state`.
+fn focus_tests(
+   ix: &Index<'_>,
+   func: &Func<'_>,
+   state: &Expr,
+   window: &Expr,
+) -> Vec<(usize, usize)> {
+   let mut tests = Vec::new();
+   trace(ix, &steps(ix, func), |step, regs| {
+      if let Op::Call(target) = step.op
+         && argument(ix, regs, 1) == *window
+         && let Expr::Offset(base, handle) = argument(ix, regs, 0)
+         && *base == *state
+         && let Ok(handle) = usize::try_from(handle)
+      {
+         tests.push((handle, target));
+      }
+   });
+   tests
+}
+
+/// The observer closure GPUI calls on each focus change, among the callers
+/// handing `body` their state and the `window` they take from their captures.
+/// A `dyn FnMut` vtable keeps `call_once` right before `call_mut`, the slot
+/// GPUI calls, so when both are copies of the closure the later slot's is it.
+fn closure<'ix>(ix: &'ix Index<'ix>, body: &Func<'ix>, window: &Expr) -> Found<Func<'ix>> {
+   let closures = body
+      .callers()
+      .into_iter()
+      .filter(|caller| {
+         let mut hands = false;
+         trace(ix, &steps(ix, caller), |step, regs| {
+            hands |= step.op == Op::Call(body.start)
+               && argument(ix, regs, 0) == parameter(ix, 1)
+               && argument(ix, regs, 1) == *window;
+         });
+         hands
+      })
+      .collect::<Vec<_>>();
+   if let [only] = closures[..] {
+      return Ok(only);
+   }
+   let width = ix.image.pointer_width;
+   let slots = closures
+      .iter()
+      .map(|closure| ix.image.pointers_to(closure.start))
+      .collect::<Vec<_>>();
+   let call_mut = closures
+      .iter()
+      .zip(&slots)
+      .filter(|(_, own)| {
+         own.iter().any(|&slot| slots.iter().flatten().any(|&before| before + width == slot))
+      })
+      .map(|(closure, _)| *closure)
+      .collect::<Vec<_>>();
+   crate::one("rich-text caret observer call_mut", &call_mut)
 }
 
 /// Whether `func` reads the word at `offset` of its argument `source`, where

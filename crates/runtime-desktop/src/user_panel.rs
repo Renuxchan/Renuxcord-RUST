@@ -170,7 +170,14 @@ pub fn install(image: &Image<'static>, ix: &crate::located::LazyIndex<'_>) {
    let found = match crate::located::get("user_panel::user_panels", || {
       phoenix_sigs::locate::user_panel::user_panels(ix)
    }) {
-      Ok(found) => found,
+      Ok(Some(found)) => found,
+      Ok(None) => {
+         log::info!(
+            "user panel: this Discord names its panel stack outside Div::id, plugin panels stay \
+             off"
+         );
+         return;
+      },
       Err(err) => {
          log::warn!("user panel: {err}, plugin panels stay off");
          return;

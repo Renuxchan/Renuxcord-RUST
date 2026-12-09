@@ -31,6 +31,8 @@ const AR: u64 = 0x7261;
 /// A field only `ViewerItem` names, and one only `ViewerStart` does.
 const ITEM_FIELD: &[u8] = b"can_copy_image";
 const START_FIELD: &[u8] = b"has_gallery";
+/// The names the two types' `Serialize` gives them.
+const TYPES: [&[u8]; 2] = [b"ViewerItem", b"ViewerStart"];
 
 /// The function building the avatar's `ViewerStart` and where its flags sit.
 #[derive(Clone, Copy, Debug, serde::Serialize, serde::Deserialize)]
@@ -47,7 +49,14 @@ pub struct AvatarViewer {
    pub save:         isize,
 }
 
-pub fn avatar_viewer(ix: &Index<'_>) -> Found<AvatarViewer> {
+/// The builder and where its flags sit, or `None` on a build naming neither
+/// type: their `Serialize`, which passes each type's name, is the only place
+/// placing the flags. 2.0.101081 dropped both, though its builder writes the
+/// same bytes as 2498's, so avatars stay locked there.
+pub fn avatar_viewer(ix: &Index<'_>) -> Found<Option<AvatarViewer>> {
+   if TYPES.iter().all(|name| ix.text(name).is_empty()) {
+      return Ok(None);
+   }
    let [copy, save] = fields(ix, ITEM_FIELD, [ITEM_FIELD, b"can_save"])?;
    let [hide_options] = fields(ix, START_FIELD, [b"hide_media_options"])?;
    if save != copy + 1 {
@@ -58,13 +67,13 @@ pub fn avatar_viewer(ix: &Index<'_>) -> Found<AvatarViewer> {
    let build = build(ix)?;
    let items = items(ix, &build.flat_steps(), hide_options)?;
    crate::locate::entry_hookable(ix, build.start)?;
-   Ok(AvatarViewer {
+   Ok(Some(AvatarViewer {
       build: build.start,
       items,
       hide_options,
       copy,
       save,
-   })
+   }))
 }
 
 /// The one function the `avatar_viewer` op calls that names its item

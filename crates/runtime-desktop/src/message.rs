@@ -42,7 +42,8 @@ struct Bucket {
    value: usize,
 }
 
-/// Locates `to_value` and the drop glue from `prepare`.
+/// Locates `to_value` and the drop glue from `prepare`, or else the writer,
+/// which builds from 2.0.101081 store messages through instead.
 pub fn install(ix: &crate::located::LazyIndex<'_>) {
    match crate::located::get("message::message_json", || message::message_json(ix)) {
       Ok(found) => {
@@ -56,7 +57,10 @@ pub fn install(ix: &crate::located::LazyIndex<'_>) {
          });
          log::info!("message json: to_value @ {:#x}", found.to_value);
       },
-      Err(err) => log::warn!("message json: {err}, message actions read the cache"),
+      Err(err) => {
+         log::info!("message json: {err}, trying the writer");
+         writer::install(ix);
+      },
    }
 }
 
@@ -67,11 +71,10 @@ pub fn install(ix: &crate::located::LazyIndex<'_>) {
 ///
 /// `message` points to a live `Message` for the whole call.
 pub unsafe fn json(message: *const u8, id: u64) -> Option<String> {
-   if !crate::X86_CODE {
+   let Some(&(to_value, drop_value)) = FNS.get() else {
       // SAFETY: the caller's guarantee.
       return unsafe { writer::json(message, id) };
-   }
-   let &(to_value, drop_value) = FNS.get()?;
+   };
    let mut slot: Slot = [0; 16];
    // SAFETY: `slot` is larger than `Result<Value, Error>`, `message` is live.
    unsafe { to_value(&raw mut slot, message) };
@@ -240,8 +243,9 @@ fn write_value(out: &mut String, value: *const u8, bucket: Bucket, depth: usize)
    Some(())
 }
 
-/// macOS Phoenix: the message written by its own `Serialize` into a `Vec`
-/// Discord's allocator grows, and freed by that allocator.
+/// macOS Phoenix and x86-64 builds from 2.0.101081: the message written by
+/// its own `Serialize` into a `Vec` Discord's allocator grows, and freed by
+/// that allocator.
 pub mod writer {
    use std::{
       ffi::c_void,
@@ -264,8 +268,7 @@ pub mod writer {
 
    static WRITER: OnceLock<(SerializeFn, DeallocFn, usize)> = OnceLock::new();
 
-   /// Locates the writer using the warm arm64 reference index during startup.
-   #[cfg(arm64_desktop)]
+   /// Locates the writer using the warm reference index during startup.
    pub fn install(ix: &crate::located::LazyIndex<'_>) {
       match crate::located::get("message::message_writer", || {
          phoenix_sigs::locate::message::message_writer(ix)

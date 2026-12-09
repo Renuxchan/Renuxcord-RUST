@@ -22,6 +22,8 @@ pub mod composer;
 #[cfg(desktop_locators)]
 pub mod counts;
 #[cfg(desktop_locators)]
+pub mod debug_layout;
+#[cfg(desktop_locators)]
 pub mod dismiss_stack;
 #[cfg(desktop_locators)]
 pub mod fields;
@@ -620,6 +622,7 @@ pub const LOCATORS: &[Locator] = &[
                found.set_value,
                match found.set_value_arg {
                   fields::ValueArg::Borrowed => "",
+                  fields::ValueArg::Windowless => " (no window)",
                   fields::ValueArg::Promoted => " (data, len)",
                },
                found.layout,
@@ -818,7 +821,13 @@ pub const LOCATORS: &[Locator] = &[
    Locator {
       name:     "commands",
       families: DESKTOP,
-      run:      |ix| commands::commands(ix).map(|found| format!("{found:x?}")),
+      run:      |ix| {
+         let found = commands::commands(ix);
+         if commands::absent(&found) {
+            return Ok(commands::ABSENT.to_owned());
+         }
+         found.map(|found| format!("{found:x?}"))
+      },
    },
    #[cfg(desktop_locators)]
    Locator {
@@ -898,12 +907,19 @@ pub const LOCATORS: &[Locator] = &[
       name:     "message to_value",
       families: DESKTOP,
       // arm64 builds outline the drop glue past recognizing, and serialize
-      // through `message::message_writer` instead.
+      // through `message::message_writer` instead, as x86-64 builds do from
+      // 2.0.101081, which build no `Value` of a message.
       run:      |ix| {
          if ix.isa == crate::index::Isa::Aarch64 {
             Ok("arm64 serializes through the writer".to_owned())
          } else {
-            message::message_json(ix).map(|found| format!("{found:x?}"))
+            message::message_json(ix)
+               .map(|found| format!("{found:x?}"))
+               .or_else(|json| {
+                  message::message_writer(ix)
+                     .map(|found| format!("through the writer {found:x?}"))
+                     .map_err(|writer| format!("{json}, and the writer: {writer}"))
+               })
          }
       },
    },
@@ -1307,7 +1323,11 @@ pub const LOCATORS: &[Locator] = &[
       name:     "user panel",
       families: DESKTOP,
       run:      |ix| {
-         let found = user_panel::user_panels(ix)?;
+         let Some(found) = user_panel::user_panels(ix)? else {
+            return Ok("none on this build, which names the panel stack through an element \
+                       builder, not Div::id"
+               .to_owned());
+         };
          hookable(ix, found.render).map(|render| {
             format!(
                "render {render}, wrap call {:#x} to {:#x}",
@@ -1398,7 +1418,10 @@ pub const LOCATORS: &[Locator] = &[
          if !matches!(ix.isa, crate::index::Isa::X86_64 { .. }) {
             return Ok("x86-64 only".to_owned());
          }
-         let found = favorite_media::favorite_media(ix)?;
+         let found = match favorite_media::favorite_media(ix) {
+            Err(err) if err == favorite_media::ABSENT => return Ok(err),
+            found => found?,
+         };
          hookable(ix, found.build)?;
          hookable(ix, found.video.render)?;
          Ok(format!("{found:x?}"))
@@ -1412,7 +1435,10 @@ pub const LOCATORS: &[Locator] = &[
          if !matches!(ix.isa, crate::index::Isa::X86_64 { .. }) {
             return Ok("x86-64 only".to_owned());
          }
-         let found = favorite_media::favorite_media(ix)?;
+         let found = match favorite_media::favorite_media(ix) {
+            Err(err) if err == favorite_media::ABSENT => return Ok(err),
+            found => found?,
+         };
          Ok(format!("{:x?}", favorite_media::poster(ix, &found)?))
       },
    },
@@ -1437,7 +1463,10 @@ pub const LOCATORS: &[Locator] = &[
          if !matches!(ix.isa, crate::index::Isa::X86_64 { .. }) {
             return Ok("x86-64 only".to_owned());
          }
-         let found = gif_menu::gif_item(ix)?;
+         let found = match gif_menu::gif_item(ix) {
+            Err(err) if err == gif_menu::ITEM_ABSENT => return Ok(err),
+            found => found?,
+         };
          hookable(ix, found.clone)?;
          Ok(format!("{found:x?}"))
       },
@@ -1450,7 +1479,10 @@ pub const LOCATORS: &[Locator] = &[
          if !matches!(ix.isa, crate::index::Isa::X86_64 { .. }) {
             return Ok("x86-64 only".to_owned());
          }
-         let found = autocomplete::autocomplete(ix)?;
+         let found = match autocomplete::autocomplete(ix) {
+            Err(err) if err == autocomplete::ABSENT => return Ok(err),
+            found => found?,
+         };
          hookable(ix, found.build)?;
          Ok(format!("{found:x?}"))
       },
@@ -1460,7 +1492,11 @@ pub const LOCATORS: &[Locator] = &[
       name:     "avatar viewer",
       families: DESKTOP,
       run:      |ix| {
-         let found = media_viewer::avatar_viewer(ix)?;
+         let Some(found) = media_viewer::avatar_viewer(ix)? else {
+            return Ok("none on this build, which serializes no ViewerItem or ViewerStart to \
+                       place the flags"
+               .to_owned());
+         };
          Ok(format!(
             "build {}, items +{:#x}, hide options +{:#x}, copy +{:#x}, save +{:#x}",
             hookable(ix, found.build)?,

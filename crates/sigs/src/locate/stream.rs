@@ -162,7 +162,12 @@ fn offsets_feature(func: Func<'_>, arg: Reg) -> bool {
 /// Every function reading the requirements table (arm64 unrolls its loops, so
 /// they point anywhere inside it). `meetsApplicationStreamRequirements` is the
 /// one opening with two byte reads off `&Perks`, and `perks(out, store)` is
-/// the one of their callees holding the 10 MiB and 1 GiB upload limits.
+/// the one callee of the table's readers or of the check's callers that holds
+/// the 10 MiB and 1 GiB upload limits or calls the `Perks` constructor.
+///
+/// Windows 2.0.101081 reads the table only in the check and its one caller,
+/// calls `perks` from another of the check's callers, and moved the upload
+/// limits into the constructor.
 fn locate_perks(ix: &Index<'_>) -> Found<(usize, u8, u8)> {
    let users: BTreeSet<usize> = ix
       .image
@@ -178,14 +183,21 @@ fn locate_perks(ix: &Index<'_>) -> Found<(usize, u8, u8)> {
          Some((at, mid, high))
       })
       .collect();
-   let (_, mid, high) = crate::one("stream quality check", &meets)?;
-   let builders: BTreeSet<usize> = users
+   let (check, mid, high) = crate::one("stream quality check", &meets)?;
+   let near: BTreeSet<usize> = users
+      .iter()
+      .copied()
+      .chain(ix.func(check)?.callers().iter().map(|func| func.start))
+      .collect();
+   let builders: BTreeSet<usize> = near
       .iter()
       .filter_map(|&at| ix.func(at).ok())
       .flat_map(|func| func.calls())
       .filter(|&at| {
-         ix.func(at)
-            .is_ok_and(|func| has_imms(func, &[0x00A0_0000, 0x4000_0000]))
+         ix.func(at).is_ok_and(|func| {
+            !checks_perks(func)
+               && (has_imms(func, &[0x00A0_0000, 0x4000_0000]) || constructs_perks(ix, func))
+         })
       })
       .collect();
    Ok((
@@ -193,6 +205,31 @@ fn locate_perks(ix: &Index<'_>) -> Found<(usize, u8, u8)> {
       mid,
       high,
    ))
+}
+
+/// The premium feature checks `Perks`' constructor makes, one per perk (20 on
+/// 0.1.0.2498, 19 on 2.0.101081), all through one function.
+const PERK_CHECKS: usize = 16;
+
+/// Whether `func` calls `Perks`' constructor.
+fn constructs_perks(ix: &Index<'_>, func: Func<'_>) -> bool {
+   let mut callees = func.calls();
+   callees.sort_unstable();
+   callees.dedup();
+   callees
+      .into_iter()
+      .any(|callee| ix.func(callee).is_ok_and(checks_perks))
+}
+
+/// Whether `func` is a `Perks` constructor, calling one function at least
+/// [`PERK_CHECKS`] times. 2.0.101081 moved the upload limits into it, so it
+/// holds them too, and a second copy is called with a default premium type.
+fn checks_perks(func: Func<'_>) -> bool {
+   let mut calls = func.calls();
+   calls.sort_unstable();
+   calls
+      .chunk_by(|a, b| a == b)
+      .any(|same| same.len() >= PERK_CHECKS)
 }
 
 /// The two byte offsets `func` reads off its first argument in its opening

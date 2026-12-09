@@ -278,7 +278,9 @@ pub struct ReactionPoll {
 /// first poll copies a two-byte upvar it never writes to the two bytes it
 /// loads the burst flag from and tests the add flag at right before
 /// building the route. Copies inlined into larger futures, where the flags
-/// are written by the same poll, do not.
+/// are written by the same poll, do not. Windows 2.0.101081 reads the flags
+/// into locals instead ([`read_flags`]), and keeps one such future: its
+/// toggle and notification futures build their flags and stay unhooked.
 pub fn reaction_polls(ix: &Index<'_>) -> Found<Vec<ReactionPoll>> {
    let route = add_route(ix)?;
    let mut polls = ix
@@ -325,6 +327,20 @@ fn reaction_poll(ix: &Index<'_>, func: &Func<'_>, route: usize) -> Option<Reacti
    let state = state_byte(&ops)?;
    let call = steps.iter().position(|step| step.op == Op::Call(route))?;
    let near = &ops[call.saturating_sub(ROUTE_REACH)..call];
+   copied_flags(&steps, &ops, near, state)
+      .or_else(|| read_flags(&steps, &ops, call, state))
+      .map(|burst| {
+         ReactionPoll {
+            poll: func.start,
+            state,
+            burst,
+         }
+      })
+}
+
+/// The upvar burst flag of a poll that copies the two flag bytes into the
+/// future, where the route call reads them.
+fn copied_flags(steps: &[Step], ops: &[Op], near: &[Op], state: isize) -> Option<isize> {
    let mut found = ops
       .iter()
       .enumerate()
@@ -356,7 +372,7 @@ fn reaction_poll(ix: &Index<'_>, func: &Func<'_>, route: usize) -> Option<Reacti
             })?;
          (copied != upvar
             && reads_flags(near, copied)
-            && !writes(&ops, upvar..upvar + 2)
+            && !writes(ops, upvar..upvar + 2)
             && !(upvar..upvar + 2).contains(&state))
          .then_some(upvar)
       })
@@ -366,10 +382,76 @@ fn reaction_poll(ix: &Index<'_>, func: &Func<'_>, route: usize) -> Option<Reacti
    let [burst] = found[..] else {
       return None;
    };
-   Some(ReactionPoll {
-      poll: func.start,
-      state,
-      burst,
+   Some(burst)
+}
+
+/// The upvar burst flag of a poll that reads the two flag bytes into locals
+/// before its first call, as Windows 2.0.101081 does: the one pair of
+/// adjacent upvar bytes it reads there and never writes, where the route
+/// call reads its own copy of the pair through some pointer, the burst byte
+/// first and the add byte tested after it.
+///
+/// That build moves the flags through a call into a struct its future points
+/// to, so the copy is not followed. A future that builds its flags (a toggle
+/// working out whether it adds, a wrapper adding a plain reaction) writes the
+/// bytes it reads and does not qualify: setting its upvar does nothing.
+fn read_flags(steps: &[Step], ops: &[Op], call: usize, state: isize) -> Option<isize> {
+   let opening = steps
+      .iter()
+      .position(|step| matches!(step.op, Op::Call(_)))
+      .unwrap_or(steps.len());
+   let mut bytes = ops[..opening]
+      .iter()
+      .filter_map(|op| {
+         match *op {
+            Op::Load {
+               base: FUTURE,
+               offset,
+               size: 1,
+               ..
+            } => Some(offset),
+            _ => None,
+         }
+      })
+      .collect::<Vec<_>>();
+   bytes.sort_unstable();
+   bytes.dedup();
+   let found = bytes
+      .iter()
+      .copied()
+      .filter(|&upvar| {
+         bytes.contains(&(upvar + 1))
+            && !writes(ops, upvar..upvar + 2)
+            && !(upvar..upvar + 2).contains(&state)
+      })
+      .collect::<Vec<_>>();
+   let [burst] = found[..] else {
+      return None;
+   };
+   let near = &steps[call.saturating_sub(ROUTE_REACH)..call];
+   route_reads_pair(near).then_some(burst)
+}
+
+/// Whether `near` loads a byte through some base and reads or tests the byte
+/// after it through the same base.
+fn route_reads_pair(near: &[Step]) -> bool {
+   near.iter().any(|load| {
+      let Op::Load {
+         base,
+         offset: flags,
+         size: 1,
+         ..
+      } = load.op
+      else {
+         return false;
+      };
+      near.iter().any(|read| {
+         matches!(read.op,
+            Op::Load { base: from, offset, size: 1, .. }
+            | Op::CmpMem { base: from, offset, size: 1, .. }
+            | Op::TestMem { base: from, offset, size: 1, .. }
+               if from == base && offset == flags + 1)
+      })
    })
 }
 
