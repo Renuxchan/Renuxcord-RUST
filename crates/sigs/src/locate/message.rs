@@ -234,7 +234,9 @@ pub struct MessageBody {
 /// The function `render_row` calls that loads the `message-edited-` template.
 ///
 /// Its head loads the id off the first argument, and the colors' address is
-/// taken off the second, or a copy of it reloaded from the stack.
+/// taken off the second, or a copy of it reloaded from the stack. Both are
+/// read past any early return's epilogue, which 2.0.101081 puts ahead of the
+/// id load.
 pub fn message_body(ix: &Index<'_>, render_row: usize) -> Found<MessageBody> {
    const HEAD: usize = 0x60;
    const BLOCK: usize = 0x100;
@@ -267,10 +269,10 @@ pub fn message_body(ix: &Index<'_>, render_row: usize) -> Found<MessageBody> {
          .one("message body builder")?
    };
    let flat = func.flat_steps();
-   let head = &flat[..flat.len().min(HEAD)];
+   let head = without_restores(ix.isa, &flat[..flat.len().min(HEAD)]);
 
    let mut message_id = None;
-   flow::follow(ix.isa, head, message, |step, holds| {
+   flow::follow(ix.isa, &head, message, |step, holds| {
       if let Op::Load {
          base,
          offset,
@@ -311,9 +313,10 @@ pub fn message_body(ix: &Index<'_>, render_row: usize) -> Found<MessageBody> {
 }
 
 /// `steps` without the loads that put a register back from the slot the
-/// prologue saved it in. macOS 100825 returns early before taking the colors'
-/// address, and its epilogue would otherwise end the copy the body keeps of
-/// an argument in a callee-saved register.
+/// prologue saved it in, and without x86's epilogue `pop`s. macOS 100825
+/// returns early before taking the colors' address, and Windows 2.0.101081
+/// before loading the id, and the epilogue would otherwise end the copy the
+/// body keeps of an argument in a callee-saved register.
 fn without_restores(isa: Isa, steps: &[Step]) -> Vec<Step> {
    const PROLOGUE: usize = 16;
    let sp = isa.sp();
@@ -354,9 +357,14 @@ fn without_restores(isa: Isa, steps: &[Step]) -> Vec<Step> {
          _ => false,
       }
    };
+   // A `pop` lowers to `Op::Imm` when it ends a `push imm` that sets a
+   // register, so only the others restore one.
+   let pops = |step: &Step| {
+      matches!(step.native, Native::X86(iced_x86::Mnemonic::Pop)) && step.op == Op::Other
+   };
    steps
       .iter()
-      .filter(|step| !restores(step))
+      .filter(|step| !restores(step) && !pops(step))
       .copied()
       .collect()
 }

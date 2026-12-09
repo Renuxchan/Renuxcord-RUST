@@ -822,24 +822,43 @@ fn channel_lookup(ix: &Index<'_>, func: usize, entry: Reg, depth: usize) -> Opti
    })
 }
 
-/// The menus Discord builds for one thing, a person or a channel, and the
-/// step that turns a builder's items into the menu it draws.
+/// The menu Discord builds for one thing, a person, a channel or a server,
+/// and the step that turns its builder's items into the menu it draws.
+#[cfg(desktop_locators)]
+#[derive(Debug, Clone, Copy, serde::Serialize, serde::Deserialize)]
+pub struct TargetMenu {
+   /// Takes the thing's id in the first argument after the return slot, by
+   /// value.
+   pub build: usize,
+   /// `fn(out, &Vec<MenuItem>)`. Unlike the message menu, which hands its
+   /// `Vec<MenuItem>` back to its caller, these builders convert it
+   /// themselves, so a row has to be in the vec before the step runs. Windows
+   /// compiles one or two steps for all three menus and Linux one per menu,
+   /// so the addresses repeat with the build.
+   pub rows:  usize,
+}
+
+/// The menu on a server, which takes rows only when it is built from
+/// `MenuItem`s.
+#[cfg(desktop_locators)]
+#[derive(Debug, Clone, Copy, serde::Serialize, serde::Deserialize)]
+pub enum ServerMenu {
+   /// Converted from `MenuItem`s like the other two.
+   Items(TargetMenu),
+   /// `build` hands its return slot to a step of the rows step's shape over
+   /// entries of `size` bytes, another type than `MenuItem`, which a row
+   /// built from `MenuItem` parts would not fit. 2.0.101081 rebuilt the menu
+   /// in `discord-desktop-channel-list-view` on 0x488-byte entries.
+   Entries { build: usize, size: usize },
+}
+
+/// The menus on a person, a channel and a server.
 #[cfg(desktop_locators)]
 #[derive(Debug, Clone, Copy, serde::Serialize, serde::Deserialize)]
 pub struct TargetMenus {
-   /// Takes the person's id in the first argument after the return slot, by
-   /// value.
-   pub user:    usize,
-   /// The same, with a channel's id.
-   pub channel: usize,
-   /// The same, with a server's id.
-   pub guild:   usize,
-   /// `fn(out, &Vec<MenuItem>)` for the user, channel and server menu in that
-   /// order. Unlike the message menu, which hands its `Vec<MenuItem>` back to
-   /// its caller, these convert it themselves, so a row has to be in the vec
-   /// before the step runs. Windows compiles one step for all three and Linux
-   /// one per menu, so the addresses repeat with the build.
-   pub rows:    [usize; 3],
+   pub user:    TargetMenu,
+   pub channel: TargetMenu,
+   pub guild:   ServerMenu,
 }
 
 /// The one builder that loads every one of `ids`, the ids Discord gives its
@@ -968,17 +987,6 @@ fn menu_rows(ix: &Index<'_>, build: usize, item_size: usize) -> Found<usize> {
                return false;
             }
             let head = func.head(MENU_HEAD);
-            let reads_len = head.iter().any(|step| {
-               matches!(
-                  step.op,
-                  Op::Load {
-                     base,
-                     offset: 0x10,
-                     size: 8,
-                     ..
-                  } if base == vec
-               )
-            });
             // The stride reaches the decoder as the `lea` onto the next item, or
             // as the size an allocation is asked for, never as the `imul`.
             let strides = head.iter().any(|step| {
@@ -992,7 +1000,7 @@ fn menu_rows(ix: &Index<'_>, build: usize, item_size: usize) -> Found<usize> {
                   _ => false,
                }
             });
-            reads_len && strides
+            reads_len(&head, vec) && strides
          })
    };
    let mut calls = ix.func(build)?.calls();
@@ -1016,6 +1024,80 @@ fn menu_rows(ix: &Index<'_>, build: usize, item_size: usize) -> Found<usize> {
    only(behind, "the menu rows step")
 }
 
+/// Whether `head` reads the length of the `Vec` in `vec`, at `+0x10` over its
+/// pointer and capacity.
+#[cfg(desktop_locators)]
+fn reads_len(head: &[Step], vec: Reg) -> bool {
+   head.iter().any(|step| {
+      matches!(
+         step.op,
+         Op::Load {
+            base,
+            offset: 0x10,
+            size: 8,
+            ..
+         } if base == vec
+      )
+   })
+}
+
+/// The entry size of the step `build` hands its own return slot to, when that
+/// step has the rows step's shape over entries of another size than
+/// `item_size`: it reads the vec's length and holds the entry size both as
+/// the allocation it asks for and as the offset onto the next entry.
+#[cfg(desktop_locators)]
+fn other_entries(ix: &Index<'_>, build: usize, item_size: usize) -> Found<Option<usize>> {
+   let vec = ix.isa.slot_arg(0).ok_or("ISA has no first argument register")?;
+   let mut targets = Vec::new();
+   flow::follow(ix.isa, &ix.func(build)?.flat_steps(), ix.isa.sret(), |step, holds| {
+      if let Op::Call(target) = step.op
+         && holds(ix.isa.sret())
+      {
+         targets.push(target);
+      }
+   });
+   targets.sort_unstable();
+   targets.dedup();
+   let strides = targets
+      .into_iter()
+      .filter_map(|target| {
+         let head = ix.func(target).ok()?.head(MENU_HEAD);
+         if !reads_len(&head, vec) {
+            return None;
+         }
+         let sizes = |want: fn(&Op) -> Option<usize>| {
+            head.iter().filter_map(|step| want(&step.op)).collect::<HashSet<usize>>()
+         };
+         let allocated = sizes(|op| {
+            match *op {
+               Op::Imm { value, .. } => usize::try_from(value).ok(),
+               _ => None,
+            }
+         });
+         let stepped = sizes(|op| {
+            match *op {
+               Op::Offset { offset, .. } => usize::try_from(offset).ok(),
+               _ => None,
+            }
+         });
+         let mut both = allocated
+            .intersection(&stepped)
+            .copied()
+            .filter(|&size| size >= 0x40 && size.is_multiple_of(8))
+            .collect::<Vec<usize>>();
+         both.sort_unstable();
+         match both[..] {
+            [size] if size != item_size => Some(size),
+            _ => None,
+         }
+      })
+      .collect::<Vec<usize>>();
+   Ok(match strides[..] {
+      [size] => Some(size),
+      _ => None,
+   })
+}
+
 /// The menus on a person, a channel and a server.
 ///
 /// One builder covers every place a person is right clicked (the member list,
@@ -1030,26 +1112,38 @@ pub fn target_menus(ix: &Index<'_>, item_size: usize) -> Found<TargetMenus> {
    if !matches!(ix.isa, crate::index::Isa::X86_64 { .. }) {
       return Err("target context menus are x86-64 only".to_owned());
    }
-   let user = target_menu(ix, "user", &[b"GuildUserContextMenu", b"DMUserContextMenu"])?;
-   let channel = target_menu(ix, "channel", &[
+   let menu = |what: &str, ids: &[&[u8]]| -> Found<TargetMenu> {
+      let build = target_menu(ix, what, ids)?;
+      Ok(TargetMenu {
+         build,
+         rows: menu_rows(ix, build, item_size)?,
+      })
+   };
+   let user = menu("user", &[b"GuildUserContextMenu", b"DMUserContextMenu"])?;
+   let channel = menu("channel", &[
       b"COLLAPSE_ALL_CATEGORIES",
       b"EDIT_CHANNEL",
       b"COPY_ID_CHANNEL",
    ])?;
-   let guild = target_menu(ix, "server", &[
+   let server_ids: &[&[u8]] = &[
       b"GUILD_SERVER_LOCKDOWN_CONTEXT_MENU_LOCK",
       b"MOVE_TO_MENU",
       b"REPORT_SERVER_NO_NAME",
-   ])?;
+   ];
+   let guild = match menu("server", server_ids) {
+      Ok(guild) => ServerMenu::Items(guild),
+      Err(err) => {
+         let build = builder_of(ix, "server", server_ids)?;
+         match other_entries(ix, build, item_size)? {
+            Some(size) => ServerMenu::Entries { build, size },
+            None => return Err(err),
+         }
+      },
+   };
    Ok(TargetMenus {
       user,
       channel,
       guild,
-      rows: [
-         menu_rows(ix, user, item_size)?,
-         menu_rows(ix, channel, item_size)?,
-         menu_rows(ix, guild, item_size)?,
-      ],
    })
 }
 
