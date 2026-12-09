@@ -63,11 +63,15 @@
                                 <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5.4 10.4 4.3v7.2H3zm0 13.2 7.4 1.1v-7.1H3zm8.3 1.2L21 21.2v-8.6h-9.7zm0-15.6v7.3H21V2.8z" fill="currentColor" /></svg>
                                 Download for Windows
                             </a>
-                            <a class="button" href="https://github.com/Renuxchan/Renuxcord-RUST">View the source</a>
+                            <a class="button" id="download-phoenix" href="https://github.com/Renuxchan/Renuxcord-RUST/releases/latest/download/DiscordPhoenix-Setup.exe">Download Discord Phoenix</a>
                         </div>
                         <p class="fine">
                             Windows 10 or 11, x64 · RenuxcordRUST-Setup.exe, SETUP_SIZE · Installs Discord Phoenix
                             PHOENIX_VERSION from Discord's own servers
+                        </p>
+                        <p class="fine">
+                            Only want Discord Phoenix? DiscordPhoenix-Setup.exe (PHOENIX_SETUP_SIZE) is an unofficial
+                            installer that gets it from Discord's servers too.
                         </p>
                     </div>
                     <div class="installer-shot" aria-hidden="true">
@@ -118,6 +122,18 @@
                             </p>
                         </li>
                     </ol>
+                    <div class="phoenix-only">
+                        <div>
+                            <h3>Only want Discord Phoenix?</h3>
+                            <p>
+                                DiscordPhoenix-Setup.exe is a small unofficial installer that does just the first step:
+                                it gets Discord Phoenix PHOENIX_VERSION from Discord's own servers, checks its SHA-256,
+                                and adds it to the Start menu and Settings › Apps. Discord only lets accounts in its
+                                Phoenix alpha past the start screen, which is what Renuxcord RUST fixes.
+                            </p>
+                        </div>
+                        <a class="button" href="https://github.com/Renuxchan/Renuxcord-RUST/releases/latest/download/DiscordPhoenix-Setup.exe">Download Discord Phoenix</a>
+                    </div>
                     <p class="note">
                         Windows may say it protected your PC, because the setup isn't code-signed yet: click
                         <b>More info › Run anyway</b>. Some antivirus tools flag it too, because loading a DLL into
@@ -188,6 +204,14 @@
                             Client mods break Discord's Terms of Service, and Renuxcord RUST also opens the Phoenix
                             alpha for accounts Discord hasn't let in yet. Discord rarely acts on mods alone, but the
                             risk is never zero. Use an account you can afford to lose.
+                        </p>
+                    </details>
+                    <details>
+                        <summary>Can I get Discord Phoenix without Renuxcord RUST?</summary>
+                        <p>
+                            Yes: <a href="https://github.com/Renuxchan/Renuxcord-RUST/releases/latest/download/DiscordPhoenix-Setup.exe">DiscordPhoenix-Setup.exe</a> installs Discord Phoenix on its own, straight
+                            from Discord's servers, and uninstalls from Settings › Apps. It isn't made by Discord. On its
+                            own, Phoenix only opens for accounts in Discord's alpha.
                         </p>
                     </details>
                     <details>

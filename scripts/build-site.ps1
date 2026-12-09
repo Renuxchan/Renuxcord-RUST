@@ -43,6 +43,8 @@ $pin = (Get-Content "web\discord.json" -Raw | ConvertFrom-Json).distros.'windows
 if (-not $pin -or -not $pin.version) { throw "web/discord.json has no windows-x86_64 pin" }
 $setup = Join-Path $root "dist\RenuxcordRUST-Setup.exe"
 $setupSize = if (Test-Path $setup) { "about {0:0} MB" -f ((Get-Item $setup).Length / 1MB) } else { "about 30 MB" }
+$phoenixSetup = Join-Path $root "dist\DiscordPhoenix-Setup.exe"
+$phoenixSetupSize = if ((Test-Path $phoenixSetup) -and (Get-Item $phoenixSetup).Length -ge 1MB) { "about {0:0} MB" -f ((Get-Item $phoenixSetup).Length / 1MB) } else { "under 1 MB" }
 
 $index = Get-Content "web\plugins\index.json" -Raw | ConvertFrom-Json
 # The same filter as site/app.js: plugins for every platform, desktop or Windows.
@@ -57,7 +59,7 @@ Copy-Item "site\*" $Out -Recurse
 $page = Join-Path $Out "index.html"
 $html = [IO.File]::ReadAllText($page)
 $html = $html.Replace("PHOENIX_VERSION", $pin.version).Replace("RENUXCORD_RUST_VERSION", $version)
-$html = $html.Replace("SETUP_SIZE", $setupSize).Replace("PLUGIN_COUNT", [string]$shown.Count)
+$html = $html.Replace("PHOENIX_SETUP_SIZE", $phoenixSetupSize).Replace("SETUP_SIZE", $setupSize).Replace("PLUGIN_COUNT", [string]$shown.Count)
 [IO.File]::WriteAllText($page, $html, (New-Object Text.UTF8Encoding $false))
 
 Copy-Item "web\plugins\index.json" (Join-Path $Out "plugins")

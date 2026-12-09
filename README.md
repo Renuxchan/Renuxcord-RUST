@@ -22,6 +22,8 @@ Discord Phoenix isn't on Discord's download page yet, so the setup gets it for y
 
 Open Discord with the **Renuxcord RUST** shortcut, then open **Settings › Renuxcord RUST** to install plugins from the catalog, turn them on and change their settings. `Ctrl+Shift+X` opens the developer tools. **Renuxcord RUST (access gate only)** starts Discord without plugins, in case an update breaks one.
 
+Only want Discord Phoenix? **[DiscordPhoenix-Setup.exe](https://github.com/Renuxchan/Renuxcord-RUST/releases/latest/download/DiscordPhoenix-Setup.exe)** is a small unofficial installer that installs just Discord Phoenix the same way, with a Start menu shortcut and an entry in **Settings › Apps** to uninstall it. It isn't made by Discord, and on its own Phoenix only opens for accounts in Discord's alpha.
+
 To update, run the newest setup: it keeps your plugins and settings. To uninstall, open **Settings › Apps**, find Renuxcord RUST and press **Uninstall**. Discord Phoenix and your login stay.
 
 The setup also runs from a terminal:
@@ -160,7 +162,7 @@ cargo build --release -p phoenix-loader -p phoenix-inject
 powershell -ExecutionPolicy Bypass -File installer/build.ps1
 ```
 
-The first command builds `phoenix.dll` and the launcher, the second wraps them in `dist\RenuxcordRUST-Setup.exe` with the C# compiler that ships with Windows. It also bakes in the Discord Phoenix pin from `web/discord.json`.
+The first command builds `phoenix.dll` and the launcher. The second uses the C# compiler that ships with Windows to wrap them in `dist\RenuxcordRUST-Setup.exe`, and to build `dist\DiscordPhoenix-Setup.exe`, which carries only the launcher, to unpack Discord's package. Both bake in the Discord Phoenix pin from `web/discord.json`.
 
 The plugins and the website need the nightly toolchain that [`plugins/rust-toolchain.toml`](plugins/rust-toolchain.toml) names (rustup installs it on first use), binaryen's `wasm-opt`, Node.js 24 or newer, and esbuild (set `WASM_OPT` and `ESBUILD` when they aren't on `PATH`):
 
@@ -179,7 +181,7 @@ That builds every plugin, writes the catalog and `version.json`, and puts the wh
 | `crates/ui-desktop` | Clipboard, links, notifications, the tray and GPUI hooks |
 | `crates/sdk`, `crates/plugin-pack`, `wit/` | The Rust plugin SDK, the tool that packs plugins as components, and their interfaces |
 | `plugins/` | The catalog's plugins |
-| `installer/` | The Windows setup |
+| `installer/` | The two Windows setups and the code they share |
 | `site/`, `scripts/build-site.ps1` | The website and its build |
 | `web/` | The Discord Phoenix pin and the plugin bundler |
 

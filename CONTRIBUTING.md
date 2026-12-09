@@ -17,4 +17,4 @@ Plugins live in `plugins/<name>`: a Rust crate (`Cargo.toml` and `src/lib.rs`) b
 
 ## Releases
 
-A release bumps the workspace version in `Cargo.toml`, builds the setup with `installer/build.ps1`, attaches `RenuxcordRUST-Setup.exe` and its `SHA256SUMS.txt` to a `v<version>` GitHub release, and publishes `dist\site` from `scripts/build-site.ps1` as the `gh-pages` branch.
+A release bumps the workspace version in `Cargo.toml`, builds both setups with `installer/build.ps1`, attaches `RenuxcordRUST-Setup.exe`, `DiscordPhoenix-Setup.exe` and their `SHA256SUMS.txt` to a `v<version>` GitHub release, and publishes `dist\site` from `scripts/build-site.ps1` as the `gh-pages` branch.

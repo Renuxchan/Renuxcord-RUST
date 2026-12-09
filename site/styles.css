@@ -339,6 +339,28 @@ h3 {
     color: var(--text-2);
 }
 
+.phoenix-only {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 24px;
+    margin: 0 0 18px;
+    padding: 22px 24px;
+    background: var(--bg-2);
+    border: 1px solid var(--line-2);
+    border-radius: 16px;
+}
+
+.phoenix-only p {
+    margin: 0;
+    max-width: 760px;
+    color: var(--text-2);
+}
+
+.phoenix-only .button {
+    flex: none;
+}
+
 .note {
     margin: 0;
     padding: 16px 18px;
@@ -439,5 +461,10 @@ h3 {
 
     .nav-links a:not(:last-child) {
         display: none;
+    }
+
+    .phoenix-only {
+        flex-direction: column;
+        align-items: flex-start;
     }
 }

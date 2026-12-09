@@ -55,7 +55,7 @@ Read this file before changing code. Every fact here cost someone hours to learn
 | `scripts/dev.ps1` | Windows dev loop (details below). |
 | `scripts/dev.nu` | Nushell version of `dev.ps1 -Desktop` and its debug-shell switches (`nu scripts/dev.nu --help`). |
 | `scripts/dev-macos.sh` | macOS dev loop: builds, copies plugins, relaunches the installed `RenuxcordRUST.app` copy with the new dylib, and wraps the debug shell (`help` lists commands). |
-| `installer/` | The Windows setup: a C# 5 WinForms app (`RenuxcordRustInstaller.cs`) that `build.ps1` compiles with Windows' own `csc.exe`, carrying the launcher and `phoenix.dll` as resources and the Windows x64 pin from `web/discord.json`. When asked, it downloads that Discord Phoenix package, checks its size and SHA-256, and unpacks it through `RenuxcordRUST.exe --unpack-discord`. |
+| `installer/` | The Windows setups, C# 5 WinForms apps that `build.ps1` compiles with Windows' own `csc.exe`: `RenuxcordRustInstaller.cs` (`RenuxcordRUST-Setup.exe`, carrying the launcher and `phoenix.dll`) and `DiscordPhoenixInstaller.cs` (`DiscordPhoenix-Setup.exe`, an unofficial installer for Discord Phoenix alone, carrying the launcher only to unpack). `Common.cs` holds what they share: the Windows x64 pin from `web/discord.json`, which they download into `%LOCALAPPDATA%\Programs\Discord Phoenix`, check by size and SHA-256 and unpack through the launcher's `--unpack-discord`, plus shortcuts and the window style. Both only replace or remove a Phoenix folder holding their `.install-discord` marker. |
 | `site/` | The website. `scripts/build-site.ps1` fills in its placeholders and adds the catalog, `version.json` and `discord.json`, for the `gh-pages` branch. |
 
 ## Building
