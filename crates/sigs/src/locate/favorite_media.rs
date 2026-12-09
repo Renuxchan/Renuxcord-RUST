@@ -364,8 +364,6 @@ fn div_size(ix: &Index<'_>, children: usize) -> Found<usize> {
    }
 }
 
-/// `MediaKind`'s discriminant for `name`, from its one serializer that also
-/// names `embed_thumbnail`.
 /// [`Items`] from the serializers of `MediaItem`, `GifFavorite` and
 /// `MediaKind`.
 fn serialized_items(ix: &Index<'_>) -> Found<Items> {
@@ -468,6 +466,8 @@ fn formatted_items(ix: &Index<'_>) -> Found<Items> {
    })
 }
 
+/// `MediaKind`'s discriminant for `name`, from its one serializer that also
+/// names `embed_thumbnail`.
 fn media_kind(ix: &Index<'_>, name: &[u8]) -> Found<u8> {
    let kinds = serde_layout::serializers(ix, b"MediaKind", &[])?
       .into_iter()
@@ -497,6 +497,13 @@ fn validate_ranges(size: usize, ranges: &mut [(usize, usize)]) -> Found<()> {
    Ok(())
 }
 
+/// What [`favorite_media`] answers on a build whose animated media renderer
+/// calls no GIF accessory selector: Windows 2.0.101081 reaches the unchanged
+/// selector only through a trait object's method, which the render hook and
+/// the video star do not follow, so favorites stay off there.
+pub const ABSENT: &str = "none on this build, whose animated media renderer calls no GIF \
+                          accessory selector";
+
 /// The GIF accessory selector, its GIF format and the animated media renderer
 /// that calls it.
 fn accessory_selector(ix: &Index<'_>, abi: Abi) -> Found<(usize, u8, usize)> {
@@ -505,7 +512,10 @@ fn accessory_selector(ix: &Index<'_>, abi: Abi) -> Found<(usize, u8, usize)> {
       .calls()
       .into_iter()
       .filter_map(|target| Some((target, accessory_format(ix, abi, ix.function(target)?)?)))
-      .collect();
+      .collect::<Vec<_>>();
+   if selectors.is_empty() {
+      return Err(ABSENT.to_owned());
+   }
    let (target, format) = only(selectors, "GIF accessory selectors")?;
    Ok((target, format, render.start))
 }

@@ -1418,7 +1418,10 @@ pub const LOCATORS: &[Locator] = &[
          if !matches!(ix.isa, crate::index::Isa::X86_64 { .. }) {
             return Ok("x86-64 only".to_owned());
          }
-         let found = favorite_media::favorite_media(ix)?;
+         let found = match favorite_media::favorite_media(ix) {
+            Err(err) if err == favorite_media::ABSENT => return Ok(err),
+            found => found?,
+         };
          hookable(ix, found.build)?;
          hookable(ix, found.video.render)?;
          Ok(format!("{found:x?}"))
@@ -1432,7 +1435,10 @@ pub const LOCATORS: &[Locator] = &[
          if !matches!(ix.isa, crate::index::Isa::X86_64 { .. }) {
             return Ok("x86-64 only".to_owned());
          }
-         let found = favorite_media::favorite_media(ix)?;
+         let found = match favorite_media::favorite_media(ix) {
+            Err(err) if err == favorite_media::ABSENT => return Ok(err),
+            found => found?,
+         };
          Ok(format!("{:x?}", favorite_media::poster(ix, &found)?))
       },
    },
@@ -1457,7 +1463,10 @@ pub const LOCATORS: &[Locator] = &[
          if !matches!(ix.isa, crate::index::Isa::X86_64 { .. }) {
             return Ok("x86-64 only".to_owned());
          }
-         let found = gif_menu::gif_item(ix)?;
+         let found = match gif_menu::gif_item(ix) {
+            Err(err) if err == gif_menu::ITEM_ABSENT => return Ok(err),
+            found => found?,
+         };
          hookable(ix, found.clone)?;
          Ok(format!("{found:x?}"))
       },
@@ -1470,7 +1479,10 @@ pub const LOCATORS: &[Locator] = &[
          if !matches!(ix.isa, crate::index::Isa::X86_64 { .. }) {
             return Ok("x86-64 only".to_owned());
          }
-         let found = autocomplete::autocomplete(ix)?;
+         let found = match autocomplete::autocomplete(ix) {
+            Err(err) if err == autocomplete::ABSENT => return Ok(err),
+            found => found?,
+         };
          hookable(ix, found.build)?;
          Ok(format!("{found:x?}"))
       },
