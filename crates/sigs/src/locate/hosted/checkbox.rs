@@ -1,8 +1,8 @@
 //! Discord's `hosted::Checkbox`, the box with its label beside it.
 //!
-//! Read off the leave group DM dialog, which builds one by `new(id, label,
-//! checked)`, sets a flag byte in place, then `on_change`, and hands it to a
-//! `div.child` wrapper that calls `into_any_element`.
+//! Read off a dialog that builds one by `new(id, label, checked)` with its id
+//! as a literal, sets a flag byte in place, then `on_change`, and hands it to
+//! a `div.child` wrapper that calls `into_any_element`.
 
 use crate::{
    Found,
@@ -31,7 +31,16 @@ use crate::{
    },
 };
 
-const ANCHOR: &[u8] = b"leave-group-dm-silently";
+/// Checkbox ids dialogs pass to `new` as literals, tried in order. 2.0.101081
+/// builds the leave group DM dialog's checkbox inline and loads its id in a
+/// second function; the "don't show again" boxes of the suppressed and
+/// push-to-talk voice notices call `new` and set the flag on every build
+/// since 2498.
+const ANCHORS: [&[u8]; 3] = [
+   b"leave-group-dm-silently",
+   b"suppressed-dont-show-again",
+   b"ptt-permission-dont-show-again",
+];
 /// The type names `into_any_element` gives the component.
 const NAMES: [&[u8]; 2] = [b"leyline::hosted::Checkbox", b"mana_html::hosted::Checkbox"];
 
@@ -53,10 +62,29 @@ pub struct Checkbox {
    pub size:      usize,
 }
 
-/// The builders, or `None` on a build that inlines `new`, which then has
-/// none to call.
+/// The builders, from the first dialog of [`ANCHORS`] this build has that
+/// calls `new`, or `None` when every such dialog inlines it, which leaves none
+/// to call.
 pub fn checkbox(ix: &Index<'_>) -> Found<Option<Checkbox>> {
-   let (page, _, hit) = anchored(ix, ANCHOR)?;
+   let mut inlines = false;
+   let mut missed = Vec::new();
+   for anchor in ANCHORS {
+      match read_off(ix, anchor) {
+         Ok(Some(found)) => return Ok(Some(found)),
+         Ok(None) => inlines = true,
+         Err(err) => missed.push(err),
+      }
+   }
+   if inlines {
+      return Ok(None);
+   }
+   Err(missed.join("; "))
+}
+
+/// The builders as the dialog loading `anchor` uses them, or `None` when it
+/// builds its checkbox inline.
+fn read_off(ix: &Index<'_>, anchor: &[u8]) -> Found<Option<Checkbox>> {
+   let (page, _, hit) = anchored(ix, anchor)?;
    if inlined(ix, &page, hit) {
       return Ok(None);
    }
@@ -68,7 +96,7 @@ pub fn checkbox(ix: &Index<'_>) -> Found<Option<Checkbox>> {
       .ok_or_else(|| format!("{page:?} doesn't load {hit:#x}"))?;
    let calls = slotted(ix, &steps, &regs, from);
 
-   let len = u64::try_from(ANCHOR.len()).map_err(|err| err.to_string())?;
+   let len = u64::try_from(anchor.len()).map_err(|err| err.to_string())?;
    let made = calls
       .iter()
       .position(|at| is_addr(at.call.args[0], hit) && at.call.args[1] == Val::Imm(len))
