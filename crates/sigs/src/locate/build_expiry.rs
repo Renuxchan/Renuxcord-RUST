@@ -46,7 +46,8 @@ pub struct BuildExpiry {
 }
 
 /// Finds [`BuildExpiry`] among what the functions panicking in
-/// `build_expiry.rs` call, two calls deep.
+/// `build_expiry.rs` call, two calls deep, and what the other callers of the
+/// channel-reading helpers among those call.
 ///
 /// The state function opens on a compare of the release channel, holds the
 /// 14- and 7-day constants, and ends one arm storing the zero tag through the
@@ -54,6 +55,12 @@ pub struct BuildExpiry {
 /// the tail the rewrite copies to its entry, read from the shipped code rather
 /// than assumed. Windows 0.1.0.2383 zeroes the tag on entry and branches past
 /// the tail, so there the tail goes over that branch.
+///
+/// Windows 2.0.101081 calls the state function only from the client's
+/// connection check, which no `build_expiry.rs` function calls anymore. That
+/// check also calls the helper turning the same build info into a duration,
+/// which `build_expiry.rs` still calls directly, so the state function is
+/// found beside the helper.
 pub fn state(ix: &Index<'_>) -> Found<BuildExpiry> {
    let callees = |func: &Func<'_>| {
       func
@@ -67,7 +74,13 @@ pub fn state(ix: &Index<'_>) -> Found<BuildExpiry> {
       .iter()
       .flat_map(callees)
       .collect::<Vec<_>>();
+   let beside = near
+      .iter()
+      .filter(|func| opens(&func.head(OPENING)))
+      .flat_map(|func| func.callers().into_iter().flat_map(|caller| callees(&caller)))
+      .collect::<Vec<_>>();
    near.extend(near.iter().flat_map(callees).collect::<Vec<_>>());
+   near.extend(beside);
    near.sort_unstable_by_key(|func| func.start);
    near.dedup_by_key(|func| func.start);
    let found = near
