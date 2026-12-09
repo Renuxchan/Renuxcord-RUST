@@ -22,6 +22,8 @@ pub mod composer;
 #[cfg(desktop_locators)]
 pub mod counts;
 #[cfg(desktop_locators)]
+pub mod debug_layout;
+#[cfg(desktop_locators)]
 pub mod dismiss_stack;
 #[cfg(desktop_locators)]
 pub mod fields;
