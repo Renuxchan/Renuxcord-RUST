@@ -17,7 +17,7 @@ use std::{
 
 use crate::{
    discord_pins::{
-      SUNBIRD,
+      RENUXCORD,
       once_per_pin,
    },
    discord_update::{
@@ -37,7 +37,7 @@ use crate::{
    },
 };
 
-/// In Sunbird's home, the last pinned build the user was offered. The OS
+/// In Renuxcord RUST's home, the last pinned build the user was offered. The OS
 /// notification that asked before kept `discord-update.prompted`, and could
 /// go unseen, so the dialog keeps its own record.
 const PROMPTED: &str = "discord-update.asked";
@@ -112,7 +112,7 @@ pub fn follow() {
 /// Offers `distro` unless it or a newer build was offered before. Blocks
 /// until it is answered.
 pub fn offer(distro: &Distro) {
-   let title = format!("Discord update for Renuxcord RUST {SUNBIRD}");
+   let title = format!("Discord update for Renuxcord RUST {RENUXCORD}");
    let body = format!(
       "Discord {} is ready to download ({:.0} MB). Renuxcord RUST is tested with this build, and the \
        next restart installs it.",

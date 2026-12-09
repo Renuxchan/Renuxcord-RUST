@@ -4,7 +4,7 @@
 //! and SHA-256 and unpacked beside Discord, and the launcher puts it in place
 //! on the next start: on Windows into Discord's folder
 //! (`crates/inject/src/discord.rs`), on Linux in place of the folder
-//! `scripts/install-discord.sh` made (`scripts/sunbird-linux.sh`), the only
+//! `scripts/install-discord.sh` made (`scripts/renuxcord-linux.sh`), the only
 //! Linux install that can be updated in place.
 
 use std::{
@@ -375,7 +375,7 @@ fn pinned() -> Result<State, String> {
    Ok(State::Available(Distro::pinned(pinned_distro, None)))
 }
 
-/// Whether Sunbird can download Discord here: on Linux only into a folder
+/// Whether Renuxcord RUST can download Discord here: on Linux only into a folder
 /// `scripts/install-discord.sh` made.
 #[must_use]
 pub fn can_download() -> bool {
@@ -765,7 +765,7 @@ pub fn restart() {
 fn staging() -> Result<PathBuf, String> {
    std::env::var_os("LOCALAPPDATA")
       .filter(|dir| !dir.is_empty())
-      .map(|dir| PathBuf::from(dir).join("Sunbird").join("discord"))
+      .map(|dir| PathBuf::from(dir).join("RenuxcordRUST").join("discord"))
       .ok_or_else(|| "LOCALAPPDATA is unset".to_owned())
 }
 
@@ -965,7 +965,7 @@ pub fn describe(state: &State) -> (String, Option<f32>) {
          (
             format!(
                "{summary} Renuxcord RUST updates Discord when it was installed with `curl -fsSL \
-                https://assets.sunbird.tools/plugins/install-discord.sh | sh`. An AppImage \
+                https://renuxchan.github.io/Renuxcord-RUST/plugins/install-discord.sh | sh`. An AppImage \
                 can't be updated in place."
             )
             .trim_start()

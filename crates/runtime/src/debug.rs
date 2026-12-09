@@ -10,8 +10,8 @@ use serde::Serialize;
 pub const COMMAND: &str = "debug";
 pub const DESCRIPTION: &str = "Send Renuxcord RUST's recent log and this device's details here";
 
-const FILE: &str = "sunbird-debug.txt";
-const BOUNDARY: &str = "sunbird-debug-report-boundary";
+const FILE: &str = "renuxcord-debug.txt";
+const BOUNDARY: &str = "renuxcord-debug-report-boundary";
 
 /// Posts the report to `channel` and toasts how it went. Blocks on the
 /// network, so it runs off Phoenix's threads.

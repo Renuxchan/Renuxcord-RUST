@@ -18,7 +18,6 @@ Fast build, patch, install, hot-reload, and live debug CLI for Phoenix Unlock.
 .\scripts\dev.ps1 -Desktop -Events MESSAGE  # Gateway events, Discord's API requests and native hook hits on desktop
 .\scripts\dev.ps1 -Desktop -Eval "phoenix.native.strings('MESSAGE_CREATE')"
 .\scripts\dev.ps1 -Sigscan strings "some text"   # Offline Discord.exe lookups: check, strings, refs, dis
-.\scripts\dev.ps1 -Change 1569        # Run a Gerrit change's circus-built Windows loader in Desktop Phoenix (no local build)
 #>
 [CmdletBinding()]
 param(
@@ -39,7 +38,6 @@ param(
    [switch]$Tree,
    [switch]$Clear,
    [switch]$Sigscan,
-   [int]$Change,
    [Parameter(Position = 0)]
    [string]$Arg,
    [Parameter(Position = 1, ValueFromRemainingArguments = $true)]
@@ -78,9 +76,9 @@ function Forward-DebugShell {
 # beside its plugins.
 function Get-DebugHeaders {
    if (-not $Desktop) { return @{} }
-   $tokenFile = Join-Path $env:LOCALAPPDATA "DiscordPhoenix\sunbird\debug-shell-token"
+   $tokenFile = Join-Path $env:LOCALAPPDATA "DiscordPhoenix\renuxcord\debug-shell-token"
    if (-not (Test-Path $tokenFile)) { return @{} }
-   @{ "X-Sunbird-Token" = (Get-Content $tokenFile -Raw).Trim() }
+   @{ "X-Renuxcord-Token" = (Get-Content $tokenFile -Raw).Trim() }
 }
 
 function Invoke-DebugGet([string]$Path) {
@@ -119,7 +117,7 @@ if ($Health) {
    exit 0
 }
 if ($ResetOnboarding) {
-   $conf = Join-Path $env:LOCALAPPDATA "DiscordPhoenix\sunbird\launcher.conf"
+   $conf = Join-Path $env:LOCALAPPDATA "DiscordPhoenix\renuxcord\launcher.conf"
    Remove-Item $conf -ErrorAction SilentlyContinue
    Write-Host "Removed $conf"
    if (-not $Desktop) { exit 0 }
@@ -187,39 +185,6 @@ if ($HotReload) {
    exit 0
 }
 
-# A change's loader and injector from circus's windows-build check, run with
-# the installed plugins. Only the current patch set counts, so an upload after
-# review can't swap in a binary nobody read.
-if ($Change) {
-   $review = "https://review.sunbird.tools/changes/sunbird-tools%2Fsunbird~$Change"
-   # Gerrit prefixes its JSON with )]}' against script inclusion.
-   $info = (Invoke-WebRequest "$review`?o=CURRENT_REVISION" -UseBasicParsing).Content.Substring(4) | ConvertFrom-Json
-   $sha = $info.current_revision
-   # One folder per patch set: its output never changes, and the running
-   # Discord may hold an earlier download's DLL open.
-   $outDir = Join-Path $TargetDir "change\$sha"
-   if (-not (Test-Path (Join-Path $outDir "phoenix.dll"))) {
-      New-Item -ItemType Directory -Force $outDir | Out-Null
-      foreach ($file in "lib/phoenix.dll", "bin/phoenix-inject.exe") {
-         $url = "$review/revisions/$sha/circus-checks~ci-artifact?check=windows-build&path=$file"
-         try {
-            Invoke-WebRequest $url -OutFile (Join-Path $outDir (Split-Path $file -Leaf)) -UseBasicParsing
-         } catch {
-            Remove-Item $outDir -Recurse -Force
-            throw "no $file from windows-build on change $Change (has it passed?): $($_.Exception.Message)"
-         }
-      }
-   }
-   Write-Host "Change $Change at $($sha.Substring(0, 8))"
-   Get-Process Discord -ErrorAction SilentlyContinue |
-      Where-Object { $_.Path -like "*DiscordPhoenix*" } |
-      Stop-Process -Force
-   Start-Sleep -Milliseconds 500
-   $env:SUNBIRD_DEVTOOLS = "1"
-   & (Join-Path $outDir "phoenix-inject.exe") (Join-Path $outDir "phoenix.dll")
-   exit $LASTEXITCODE
-}
-
 # Desktop Phoenix: build the loader and injector, copy plugins to its home and
 # restart Discord through the injector.
 if ($Desktop) {
@@ -266,7 +231,7 @@ if ($Desktop) {
       $env:ESBUILD = Find-Esbuild
       node web/tools/bundle-plugins.ts
       if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-      $pluginDir = Join-Path $env:LOCALAPPDATA "DiscordPhoenix\sunbird\plugins"
+      $pluginDir = Join-Path $env:LOCALAPPDATA "DiscordPhoenix\renuxcord\plugins"
       New-Item -ItemType Directory -Force $pluginDir | Out-Null
       (Get-Content (Join-Path $RepoRoot "web\plugins\index.json") -Raw | ConvertFrom-Json) |
          Where-Object { $_.name -ne "example" } |
@@ -281,7 +246,7 @@ if ($Desktop) {
          $injectArgs = @()
          if ($NoRuntime) { $injectArgs += "--no-runtime" }
          # The debug shell otherwise waits for DevTools to open; -Eval and friends need it.
-         $env:SUNBIRD_DEVTOOLS = "1"
+         $env:RENUXCORD_DEVTOOLS = "1"
          $injectArgs += (Join-Path $outDir "phoenix.dll")
          & (Join-Path $outDir "phoenix-inject.exe") @injectArgs
          exit $LASTEXITCODE

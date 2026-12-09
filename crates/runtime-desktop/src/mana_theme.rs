@@ -96,11 +96,11 @@ static PENDING_APPLY: AtomicBool = AtomicBool::new(false);
 /// from the resolved active mode's palette.
 static RADIUS_SCALE: AtomicU32 = AtomicU32::new(f32::NAN.to_bits());
 
-/// Lock-free cached `SunbirdPalette` RGBA words, refreshed once whenever
+/// Lock-free cached `RenuxcordPalette` RGBA words, refreshed once whenever
 /// `active_colors` changes so GPUI render passes never lock `STATE` or call
 /// `SemanticColors::get_mut`.
 static PALETTE_CACHE: [AtomicU32; 9] = {
-   let d = SunbirdPalette::DEFAULT.to_rgba_words();
+   let d = RenuxcordPalette::DEFAULT.to_rgba_words();
    [
       AtomicU32::new(d[0]),
       AtomicU32::new(d[1]),
@@ -221,7 +221,7 @@ struct BaseSnapshot {
    /// Detected dark/light mode of Discord's base theme.
    base_mode:              ThemeMode,
    /// Discord's original `Option<GradientTheme>` discriminant byte so clearing
-   /// a Sunbird theme restores Nitro gradients cleanly.
+   /// a Renuxcord RUST theme restores Nitro gradients cleanly.
    orig_gradient_tag:      u8,
    /// Discord's original static (`tag == 0`) `SemanticColors` pointer when the
    /// base theme was static, restored on clear so Discord's own pointer is back.
@@ -240,11 +240,11 @@ struct ThemeState {
    /// stack.
    ephemeral_active:  bool,
    base:              Option<BaseSnapshot>,
-   /// Whether the currently installed `ManaTheme` global is a Sunbird-patched
+   /// Whether the currently installed `ManaTheme` global is a Renuxcord RUST-patched
    /// copy (so a no-op clear does not overwrite an unmodified Nitro gradient).
    patched_installed: bool,
    /// Most recently installed `SemanticColors` bytes (themed or base), for
-   /// live token inspection and Sunbird UI chrome.
+   /// live token inspection and Renuxcord RUST UI chrome.
    active_colors:     Option<AlignedBuf>,
    active_mode:       ThemeMode,
    /// Fixed rotating ring of 8-byte-aligned owned `SemanticColors` buffers
@@ -315,7 +315,7 @@ fn validate_get_mut(get_mut: GetMutFn, colors_size: usize) -> bool {
       return false;
    };
    let offset = slot as usize - table.as_mut_ptr() as usize;
-   if lookup_token_mut(get_mut, &mut table, "__sunbird_nonexistent_token__").is_some() {
+   if lookup_token_mut(get_mut, &mut table, "__renuxcord_nonexistent_token__").is_some() {
       return false;
    }
    // SAFETY: `lookup_token_mut` verified `slot` is 4-aligned and inside `table`.
@@ -538,7 +538,7 @@ fn publish_watch(gen_id: u64, next: Option<WatchedTheme>) {
    if should_spawn
       && !WATCHER_STARTED.swap(true, Ordering::AcqRel)
       && let Err(err) = std::thread::Builder::new()
-         .name("sunbird-theme-watch".to_owned())
+         .name("renuxcord-theme-watch".to_owned())
          .spawn(watch_loop)
    {
       WATCHER_STARTED.store(false, Ordering::Release);
@@ -827,7 +827,7 @@ pub fn set_quick_css(css: &str) -> Result<(), String> {
       let (home, mut cfg) = {
          let state = STATE.lock().unwrap_or_else(PoisonError::into_inner);
          let Some(home) = state.home.clone() else {
-            return Err("sunbird home directory is not initialized".to_owned());
+            return Err("renuxcord home directory is not initialized".to_owned());
          };
          (home, state.config.clone())
       };
@@ -937,10 +937,10 @@ pub fn radius_scale() -> Option<f32> {
    val.is_finite().then_some(val)
 }
 
-/// Live semantic colors for Sunbird's own GPUI chrome (settings cards,
+/// Live semantic colors for Renuxcord RUST's own GPUI chrome (settings cards,
 /// dividers, modals, code blocks, and notification banners).
 #[derive(Clone, Copy, Debug)]
-pub struct SunbirdPalette {
+pub struct RenuxcordPalette {
    pub bg_surface: Color,
    pub bg_code:    Color,
    pub border:     Color,
@@ -953,7 +953,7 @@ pub struct SunbirdPalette {
    pub icon:       Color,
 }
 
-impl SunbirdPalette {
+impl RenuxcordPalette {
    const DEFAULT: Self = Self {
       bg_surface: Color::rgb(0x2B, 0x2D, 0x31),
       bg_code:    Color::rgb(0x12, 0x14, 0x1A),
@@ -981,7 +981,7 @@ impl SunbirdPalette {
    }
 }
 
-impl Default for SunbirdPalette {
+impl Default for RenuxcordPalette {
    fn default() -> Self {
       Self::DEFAULT
    }
@@ -1004,11 +1004,11 @@ pub const fn color_to_argb(color: Color) -> u32 {
       | (color.b as u32)
 }
 
-/// Lock-free read of Sunbird's cached live UI palette (zero mutex or `get_mut`
+/// Lock-free read of Renuxcord RUST's cached live UI palette (zero mutex or `get_mut`
 /// work on the render thread).
 #[must_use]
-pub fn sunbird_palette() -> SunbirdPalette {
-   SunbirdPalette {
+pub fn renuxcord_palette() -> RenuxcordPalette {
+   RenuxcordPalette {
       bg_surface: Color::from_rgba_u32(PALETTE_CACHE[0].load(Ordering::Relaxed)),
       bg_code:    Color::from_rgba_u32(PALETTE_CACHE[1].load(Ordering::Relaxed)),
       border:     Color::from_rgba_u32(PALETTE_CACHE[2].load(Ordering::Relaxed)),
@@ -1021,14 +1021,14 @@ pub fn sunbird_palette() -> SunbirdPalette {
    }
 }
 
-fn store_palette_cache(pal: SunbirdPalette) {
+fn store_palette_cache(pal: RenuxcordPalette) {
    for (slot, word) in PALETTE_CACHE.iter().zip(pal.to_rgba_words()) {
       slot.store(word, Ordering::Relaxed);
    }
 }
 
 fn refresh_palette_cache(hooks: &Hooks, colors: &AlignedBuf) {
-   let fallback = SunbirdPalette::default();
+   let fallback = RenuxcordPalette::default();
    let mut table = colors.clone();
    let mut pick = |names: &[&str], default: Color| -> Color {
       for name in names {
@@ -1039,7 +1039,7 @@ fn refresh_palette_cache(hooks: &Hooks, colors: &AlignedBuf) {
       }
       default
    };
-   store_palette_cache(SunbirdPalette {
+   store_palette_cache(RenuxcordPalette {
       bg_surface: pick(
          &["background-surface-high", "background-base-lower"],
          fallback.bg_surface,
@@ -1316,7 +1316,7 @@ fn valid_theme_ref(hooks: &Hooks, incoming: &[u8]) -> bool {
    }
 }
 
-/// Returns whether `incoming`'s `colors_ref` points to one of Sunbird's own
+/// Returns whether `incoming`'s `colors_ref` points to one of Renuxcord RUST's own
 /// published `color_ring` slots (or `dummy_colors`), which happens when
 /// Discord clones the currently installed `ManaTheme` to update a non-color
 /// field and passes it back through `set_global`.
@@ -1345,7 +1345,7 @@ fn handle_set_global(hooks: &Hooks, app: *mut c_void, incoming: *mut u8, consume
          let mut state = STATE.lock().unwrap_or_else(PoisonError::into_inner);
          state.active_colors = None;
          state.patched_installed = false;
-         store_palette_cache(SunbirdPalette::default());
+         store_palette_cache(RenuxcordPalette::default());
          sync_radius_scale(None);
          state.base.take()
       };
@@ -1707,7 +1707,7 @@ mod tests {
    fn hot_reload_reapplies_edits_and_survives_malformed_file() {
       let _guard = TEST_LOCK.lock().unwrap_or_else(PoisonError::into_inner);
       reset_for_test();
-      let tmp = std::env::temp_dir().join(format!("sunbird-watch-test-{}", std::process::id()));
+      let tmp = std::env::temp_dir().join(format!("renuxcord-watch-test-{}", std::process::id()));
       let themes_dir = tmp.join("themes");
       let _ = std::fs::remove_dir_all(&tmp);
       std::fs::create_dir_all(&themes_dir).expect("create temp themes dir");
@@ -1759,7 +1759,7 @@ mod tests {
    fn metadata_poll_detects_edit_without_reading_when_unchanged() {
       let _guard = TEST_LOCK.lock().unwrap_or_else(PoisonError::into_inner);
       reset_for_test();
-      let tmp = std::env::temp_dir().join(format!("sunbird-poll-test-{}", std::process::id()));
+      let tmp = std::env::temp_dir().join(format!("renuxcord-poll-test-{}", std::process::id()));
       let themes_dir = tmp.join("themes");
       let _ = std::fs::remove_dir_all(&tmp);
       std::fs::create_dir_all(&themes_dir).expect("create temp themes dir");
@@ -1800,7 +1800,7 @@ mod tests {
    fn quick_css_persists_and_layers_over_active_theme() {
       let _guard = TEST_LOCK.lock().unwrap_or_else(PoisonError::into_inner);
       reset_for_test();
-      let tmp = std::env::temp_dir().join(format!("sunbird-qcss-test-{}", std::process::id()));
+      let tmp = std::env::temp_dir().join(format!("renuxcord-qcss-test-{}", std::process::id()));
       let themes_dir = tmp.join("themes");
       let _ = std::fs::remove_dir_all(&tmp);
       std::fs::create_dir_all(&themes_dir).expect("create temp themes dir");
@@ -1848,7 +1848,7 @@ mod tests {
    fn hidden_saved_theme_stays_off_and_in_themes_json() {
       let _guard = TEST_LOCK.lock().unwrap_or_else(PoisonError::into_inner);
       reset_for_test();
-      let tmp = std::env::temp_dir().join(format!("sunbird-gate-test-{}", std::process::id()));
+      let tmp = std::env::temp_dir().join(format!("renuxcord-gate-test-{}", std::process::id()));
       let themes_dir = tmp.join("themes");
       let _ = std::fs::remove_dir_all(&tmp);
       std::fs::create_dir_all(&themes_dir).expect("create temp themes dir");

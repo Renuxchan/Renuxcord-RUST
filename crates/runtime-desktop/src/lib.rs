@@ -1,5 +1,5 @@
 //! phoenix on Desktop Phoenix: the access gate, the HTTP transport hooks, the
-//! Sunbird pages in User Settings, message accessories, member list
+//! Renuxcord RUST pages in User Settings, message accessories, member list
 //! decorations and the tray.
 
 #![cfg(any(windows, target_os = "macos", target_os = "linux"))]
@@ -843,7 +843,7 @@ impl Platform for Desktop {
       let tint = if danger {
          Some(mana_theme::color_to_argb(
             mana_theme::read_token("status-danger")
-               .unwrap_or_else(|| mana_theme::sunbird_palette().danger),
+               .unwrap_or_else(|| mana_theme::renuxcord_palette().danger),
          ))
       } else {
          button.active.then_some(ACCENT)
@@ -1277,9 +1277,9 @@ impl Platform for Desktop {
       let _ = std::fs::create_dir_all(state.plugins_dir());
       // Any local process could reach the shell's `/eval` and the session, so
       // it only listens once DevTools is opened, and only for holders of this
-      // start's token. `SUNBIRD_DEVTOOLS` starts it at launch, for `dev.ps1`.
+      // start's token. `RENUXCORD_DEVTOOLS` starts it at launch, for `dev.ps1`.
       remote::require_token(&state.plugins_dir().with_file_name("debug-shell-token"));
-      if std::env::var_os("SUNBIRD_DEVTOOLS").is_some() {
+      if std::env::var_os("RENUXCORD_DEVTOOLS").is_some() {
          start_shell();
       }
       phoenix_ui_desktop::start_tray(phoenix_ui_desktop::TrayConfig {

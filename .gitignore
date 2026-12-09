@@ -32,6 +32,12 @@
 !installer/build.ps1
 !installer/*.cs
 
+!site/
+!site/*.html
+!site/*.css
+!site/*.js
+!site/*.svg
+
 !crates/
 !crates/*/
 !crates/*/Cargo.toml

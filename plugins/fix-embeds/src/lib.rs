@@ -1,7 +1,7 @@
 use std::cell::RefCell;
 
-use exports::sunbird::plugin::messages_handler;
-use sunbird::plugin::{
+use exports::renuxcord::plugin::messages_handler;
+use renuxcord::plugin::{
    messages::{
       SendHook,
       hook_send,
@@ -9,7 +9,7 @@ use sunbird::plugin::{
    types::Place,
 };
 
-#[derive(sunbird_sdk::Settings)]
+#[derive(renuxcord_sdk::Settings)]
 struct Options {
    #[setting(
       key = "twitter",
@@ -83,7 +83,7 @@ struct Options {
    custom_rules:            String,
 }
 
-#[derive(Clone, Copy, sunbird_sdk::Choice)]
+#[derive(Clone, Copy, renuxcord_sdk::Choice)]
 enum TwitterMirror {
    #[choice(value = "fixupx.com", label = "fixupx.com")]
    Fixupx,
@@ -97,7 +97,7 @@ enum TwitterMirror {
    Custom,
 }
 
-#[derive(Clone, Copy, sunbird_sdk::Choice)]
+#[derive(Clone, Copy, renuxcord_sdk::Choice)]
 enum InstagramMirror {
    #[choice(value = "kkinstagram.com", label = "kkinstagram.com")]
    Kkinstagram,
@@ -113,7 +113,7 @@ enum InstagramMirror {
    Custom,
 }
 
-#[derive(Clone, Copy, sunbird_sdk::Choice)]
+#[derive(Clone, Copy, renuxcord_sdk::Choice)]
 enum TiktokMirror {
    #[choice(value = "tnktok.com", label = "tnktok.com")]
    Tnktok,
@@ -322,7 +322,7 @@ thread_local! {
 
 struct FixEmbeds;
 
-#[sunbird_sdk::plugin(settings: Options, grants: [messages, http], description: "Rewrites X/Twitter, Instagram, TikTok, and custom links for working embeds", version: "1.3.0", author: "cmdr-chara")]
+#[renuxcord_sdk::plugin(settings: Options, grants: [messages, http], description: "Rewrites X/Twitter, Instagram, TikTok, and custom links for working embeds", version: "1.3.0", author: "cmdr-chara")]
 impl Plugin for FixEmbeds {
    async fn init() -> Result<(), String> {
       HOOKS.set(Some(Hooks {

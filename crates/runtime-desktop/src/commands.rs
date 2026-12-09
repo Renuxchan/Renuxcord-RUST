@@ -1,6 +1,6 @@
 //! `phoenix.commands` in Discord's own `/` list. Desktop draws that list from
 //! the application command index, so plugin commands join the index as the
-//! commands of a Sunbird app, and the interaction Discord sends for one runs
+//! commands of a Renuxcord RUST app, and the interaction Discord sends for one runs
 //! the plugin instead of reaching Discord. So does the one it sends while a
 //! parameter the plugin suggests for is typed, which the plugin answers with
 //! the list's values.
@@ -43,7 +43,7 @@ use crate::{
    js,
 };
 
-/// The Sunbird app's id, and the ceiling its command ids count down from.
+/// The Renuxcord RUST app's id, and the ceiling its command ids count down from.
 ///
 /// A snowflake's top bits are milliseconds since 2015-01-01, so ids below
 /// 2^22 date from the first millisecond of Discord's epoch, months before it
@@ -51,7 +51,7 @@ use crate::{
 /// range is taken on the client: Phoenix keeps app id 1 for its built-in
 /// commands and runs a picked app-1 command as the built-in of its name (a
 /// plugin `/gif` became Discord's GIF search, which wants a `query` option, and
-/// did nothing), so Sunbird takes the top.
+/// did nothing), so Renuxcord RUST takes the top.
 const APP_ID: u64 = (1 << 22) - 1;
 
 /// A plugin command as the index lists it.
@@ -347,7 +347,7 @@ impl Answer {
 }
 
 /// Runs the plugin command an interaction names, and how to answer it when it
-/// was one. Discord has no Sunbird app to deliver the interaction to, so the
+/// was one. Discord has no Renuxcord RUST app to deliver the interaction to, so the
 /// request is answered here instead.
 pub fn intercept(method: &str, path: &str, body: &[u8]) -> Option<Answer> {
    if !method.eq_ignore_ascii_case("POST") || path.split('?').next() != Some("/interactions") {

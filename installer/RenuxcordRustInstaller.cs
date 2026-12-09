@@ -1,5 +1,5 @@
 /*
- * Renuxcord RUST, a security-hardened fork of Sunbird for Discord Phoenix
+ * Renuxcord RUST, the Renuxcord mod for Discord Phoenix
  * SPDX-License-Identifier: EUPL-1.2
  */
 
@@ -14,9 +14,11 @@ using System.Drawing;
 using System.Drawing.Drawing2D;
 using System.IO;
 using System.Linq;
+using System.Net;
 using System.Reflection;
 using System.Runtime.InteropServices;
 using System.Runtime.InteropServices.ComTypes;
+using System.Security.Cryptography;
 using System.Text;
 using System.Text.RegularExpressions;
 using System.Threading;
@@ -42,6 +44,13 @@ namespace RenuxcordRust.Installer
 
         public const string Name = "Renuxcord RUST";
         public const string UninstallKey = @"Software\Microsoft\Windows\CurrentVersion\Uninstall\RenuxcordRUST";
+
+        // The Discord Phoenix build this release is tested with (web/discord.json), straight from
+        // Discord's own download servers. build.ps1 swaps these too.
+        public const string PhoenixVersion = "PHOENIX_VERSION";
+        public const string PhoenixUrl = "PHOENIX_URL";
+        public const string PhoenixSha256 = "PHOENIX_SHA256";
+        public const long PhoenixSize = PHOENIX_SIZE;
     }
 
     [ComImport, Guid("00021401-0000-0000-C000-000000000046")]
@@ -81,16 +90,15 @@ namespace RenuxcordRust.Installer
             get { return Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData); }
         }
 
-        // The launcher, the runtime and `sunbird.exe --uninstall` all look here, so the folder keeps
-        // upstream Sunbird's name.
+        // The launcher, the runtime and `RenuxcordRUST.exe --uninstall` all look here.
         public static string InstallDir
         {
-            get { return Path.Combine(LocalAppData, "Sunbird"); }
+            get { return Path.Combine(LocalAppData, "RenuxcordRUST"); }
         }
 
         public static string Launcher
         {
-            get { return Path.Combine(InstallDir, "sunbird.exe"); }
+            get { return Path.Combine(InstallDir, "RenuxcordRUST.exe"); }
         }
 
         public static string Loader
@@ -161,18 +169,169 @@ namespace RenuxcordRust.Installer
             return found;
         }
 
-        public static void Install(bool desktop, Action<string> log)
+        // Where this installer puts Discord Phoenix. The launcher finds installs under
+        // %LOCALAPPDATA%\Programs by itself.
+        public static string PhoenixDir
         {
+            get { return Path.Combine(Path.Combine(LocalAppData, "Programs"), "Discord Phoenix"); }
+        }
+
+        const string PhoenixMarker = ".install-discord";
+
+        public static double PhoenixMegabytes
+        {
+            get { return Config.PhoenixSize / 1048576.0; }
+        }
+
+        public static void Install(bool desktop, bool phoenix, Action<string> log, Action<int> progress)
+        {
+            RemoveOlderInstall(log);
             Directory.CreateDirectory(InstallDir);
             log("Installing to " + InstallDir);
-            WriteResource("sunbird.exe", Launcher, log);
+            WriteResource("RenuxcordRUST.exe", Launcher, log);
             WriteResource("phoenix.dll", Loader, log);
             WriteResource("renuxcord-rust.ico", IconPath, log);
-            // An upstream Sunbird install may have left its loader version, which nothing reads now.
+            // Unpacking goes through the launcher just written, so this comes after it.
+            if (phoenix) InstallPhoenix(log, progress);
+            // An older install may have left a loader version file, which nothing reads now.
             TryDelete(Path.Combine(InstallDir, "version.txt"));
             RemoveUninstallerCopies();
             Shortcuts(desktop, log);
             Register(log);
+        }
+
+        // Downloads the pinned Discord Phoenix package from Discord's servers, checks its size and
+        // SHA-256, and unpacks it into PhoenixDir. A folder this installer didn't make is left alone.
+        static void InstallPhoenix(Action<string> log, Action<int> progress)
+        {
+            var url = new Uri(Config.PhoenixUrl);
+            if (url.Scheme != Uri.UriSchemeHttps || !url.Host.EndsWith(".dl2.discordapp.net", StringComparison.OrdinalIgnoreCase))
+                throw new Exception("The Discord Phoenix download isn't on Discord's servers (" + url.Host + ")");
+            if (Directory.Exists(PhoenixDir)
+                && Directory.EnumerateFileSystemEntries(PhoenixDir).Any()
+                && !File.Exists(Path.Combine(PhoenixDir, PhoenixMarker)))
+                throw new Exception(PhoenixDir + " has files this installer didn't put there, so it won't touch it");
+
+            string package = Path.Combine(Path.GetTempPath(), "renuxcord-rust-phoenix-" + Process.GetCurrentProcess().Id + ".distro");
+            string staging = PhoenixDir + ".new";
+            string old = PhoenixDir + ".old";
+            try
+            {
+                Download(url, package, log, progress);
+                log("Checking the download against its SHA-256...");
+                Verify(package);
+                TryDeleteDir(staging);
+                log("Unpacking Discord Phoenix...");
+                Unpack(package, staging);
+                File.WriteAllText(Path.Combine(staging, PhoenixMarker), Config.PhoenixVersion + Environment.NewLine);
+                TryDeleteDir(old);
+                if (Directory.Exists(PhoenixDir)) Directory.Move(PhoenixDir, old);
+                Directory.Move(staging, PhoenixDir);
+                TryDeleteDir(old);
+                log("Installed Discord Phoenix " + Config.PhoenixVersion + " in " + PhoenixDir);
+            }
+            finally
+            {
+                TryDelete(package);
+                TryDeleteDir(staging);
+            }
+        }
+
+        static void Download(Uri url, string dest, Action<string> log, Action<int> progress)
+        {
+            ServicePointManager.SecurityProtocol = SecurityProtocolType.Tls12;
+            var request = (HttpWebRequest)WebRequest.Create(url);
+            request.UserAgent = "RenuxcordRUST-Setup";
+            request.Timeout = 30000;
+            request.ReadWriteTimeout = 60000;
+            log(string.Format("Downloading Discord Phoenix {0} from Discord ({1:0} MB)...", Config.PhoenixVersion, PhoenixMegabytes));
+            using (var response = (HttpWebResponse)request.GetResponse())
+            using (Stream body = response.GetResponseStream())
+            using (FileStream file = File.Create(dest))
+            {
+                var buffer = new byte[1 << 16];
+                long done = 0;
+                int shown = -1;
+                int read;
+                while ((read = body.Read(buffer, 0, buffer.Length)) > 0)
+                {
+                    done += read;
+                    if (done > Config.PhoenixSize) throw new Exception("The Discord Phoenix download is bigger than the pinned package");
+                    file.Write(buffer, 0, read);
+                    int percent = (int)(done * 100 / Config.PhoenixSize);
+                    if (percent == shown) continue;
+                    shown = percent;
+                    if (progress != null) progress(percent);
+                    if (percent % 10 == 0) log(string.Format("  {0}% ({1:0} MB)", percent, done / 1048576.0));
+                }
+            }
+        }
+
+        static void Verify(string package)
+        {
+            if (new FileInfo(package).Length != Config.PhoenixSize)
+                throw new Exception("The Discord Phoenix download was cut off, so it wasn't installed");
+            using (SHA256 sha = SHA256.Create())
+            using (FileStream file = File.OpenRead(package))
+            {
+                string hex = BitConverter.ToString(sha.ComputeHash(file)).Replace("-", "").ToLowerInvariant();
+                if (hex != Config.PhoenixSha256.ToLowerInvariant())
+                    throw new Exception("The Discord Phoenix download doesn't match its SHA-256, so it wasn't installed");
+            }
+        }
+
+        // The package is a brotli-compressed tar, which .NET Framework can't read, so the launcher
+        // unpacks it with the same code its Discord updater uses.
+        static void Unpack(string package, string to)
+        {
+            var start = new ProcessStartInfo(Launcher, "--unpack-discord \"" + package + "\" \"" + to + "\"");
+            start.UseShellExecute = false;
+            start.CreateNoWindow = true;
+            start.RedirectStandardError = true;
+            using (Process process = Process.Start(start))
+            {
+                string error = process.StandardError.ReadToEnd();
+                process.WaitForExit();
+                if (process.ExitCode != 0) throw new Exception("Unpacking Discord Phoenix failed: " + error.Trim());
+            }
+        }
+
+        // A version that used another folder name, which its uninstall entry records, is removed first,
+        // with its start-at-login entry, so its launcher doesn't linger. Only a folder directly in
+        // %LOCALAPPDATA% holding a phoenix.dll counts, so a bad entry can't point this anywhere else.
+        static void RemoveOlderInstall(Action<string> log)
+        {
+            string location;
+            using (RegistryKey key = Registry.CurrentUser.OpenSubKey(Config.UninstallKey))
+                location = key == null ? null : key.GetValue("InstallLocation") as string;
+            if (string.IsNullOrEmpty(location)) return;
+            string dir;
+            try { dir = Path.GetFullPath(location).TrimEnd(Path.DirectorySeparatorChar); }
+            catch (Exception) { return; }
+            if (string.Equals(dir, InstallDir, StringComparison.OrdinalIgnoreCase)
+                || !string.Equals(Path.GetDirectoryName(dir), LocalAppData.TrimEnd(Path.DirectorySeparatorChar), StringComparison.OrdinalIgnoreCase)
+                || !File.Exists(Path.Combine(dir, "phoenix.dll")))
+                return;
+            log("Removing the older version in " + dir);
+            using (RegistryKey run = Registry.CurrentUser.OpenSubKey(@"Software\Microsoft\Windows\CurrentVersion\Run", true))
+            {
+                if (run != null)
+                {
+                    foreach (string name in run.GetValueNames())
+                    {
+                        string command = run.GetValue(name) as string;
+                        if (command != null && command.IndexOf(dir + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase) >= 0)
+                            run.DeleteValue(name, false);
+                    }
+                }
+            }
+            TryDeleteDir(dir);
+        }
+
+        static void TryDeleteDir(string path)
+        {
+            try { if (Directory.Exists(path)) Directory.Delete(path, true); }
+            catch (Exception) { }
         }
 
         static void WriteResource(string name, string dest, Action<string> log)
@@ -232,7 +391,7 @@ namespace RenuxcordRust.Installer
         // The same names crates/inject/src/shortcuts.rs uses, so `--uninstall` removes them.
         static void Shortcuts(bool desktop, Action<string> log)
         {
-            foreach (string legacy in new[] { "Sunbird", "Renux Rust Discord" })
+            foreach (string legacy in new[] { "Renux Rust Discord" })
             {
                 TryDelete(Path.Combine(StartMenu, legacy + ".lnk"));
                 TryDelete(Path.Combine(StartMenu, legacy + " (access gate only).lnk"));
@@ -339,6 +498,7 @@ namespace RenuxcordRust.Installer
 
         readonly Label phoenixLabel;
         readonly Label installedLabel;
+        readonly CheckBox phoenixBox;
         readonly CheckBox desktopBox;
         readonly CheckBox startBox;
         readonly Button installButton;
@@ -352,7 +512,7 @@ namespace RenuxcordRust.Installer
             Text = Config.Name + " Setup";
             AutoScaleMode = AutoScaleMode.Dpi;
             AutoScaleDimensions = new SizeF(96F, 96F);
-            ClientSize = new Size(640, 560);
+            ClientSize = new Size(640, 590);
             StartPosition = FormStartPosition.CenterScreen;
             FormBorderStyle = FormBorderStyle.FixedSingle;
             MaximizeBox = false;
@@ -369,21 +529,29 @@ namespace RenuxcordRust.Installer
             var installedTitle = Caption("RENUXCORD RUST", new Point(28, 180));
             installedLabel = new Label { AutoSize = true, Location = new Point(28, 200), ForeColor = Text1 };
 
-            desktopBox = new CheckBox { Text = "Desktop shortcut", Checked = true, AutoSize = true, Location = new Point(28, 234), ForeColor = Text1 };
-            startBox = new CheckBox { Text = "Start Discord with Renuxcord RUST when done", Checked = true, AutoSize = true, Location = new Point(200, 234), ForeColor = Text1 };
+            phoenixBox = new CheckBox
+            {
+                Text = string.Format("Install Discord Phoenix {0} too (a {1:0} MB download from Discord)", Config.PhoenixVersion, Core.PhoenixMegabytes),
+                Checked = true,
+                AutoSize = true,
+                Location = new Point(28, 232),
+                ForeColor = Text1
+            };
+            desktopBox = new CheckBox { Text = "Desktop shortcut", Checked = true, AutoSize = true, Location = new Point(28, 260), ForeColor = Text1 };
+            startBox = new CheckBox { Text = "Start Discord with Renuxcord RUST when done", Checked = true, AutoSize = true, Location = new Point(200, 260), ForeColor = Text1 };
 
-            installButton = MakeButton("Install", Accent, new Point(28, 270), 190);
+            installButton = MakeButton("Install", Accent, new Point(28, 296), 190);
             installButton.ForeColor = Ink;
-            uninstallButton = MakeButton("Uninstall", Surface, new Point(228, 270), 150);
-            folderButton = MakeButton("Open install folder", Surface, new Point(388, 270), 224);
+            uninstallButton = MakeButton("Uninstall", Surface, new Point(228, 296), 150);
+            folderButton = MakeButton("Open install folder", Surface, new Point(388, 296), 224);
 
-            bar = new ProgressBar { Style = ProgressBarStyle.Marquee, Location = new Point(28, 322), Size = new Size(584, 4), Visible = false };
+            bar = new ProgressBar { Style = ProgressBarStyle.Marquee, Location = new Point(28, 348), Size = new Size(584, 4), Visible = false };
             logBox = new TextBox
             {
                 Multiline = true,
                 ReadOnly = true,
                 ScrollBars = ScrollBars.Vertical,
-                Location = new Point(28, 334),
+                Location = new Point(28, 360),
                 Size = new Size(584, 178),
                 BackColor = Surface,
                 ForeColor = Text1,
@@ -394,7 +562,7 @@ namespace RenuxcordRust.Installer
             {
                 Text = "Free and open source (EUPL-1.2). github.com/" + Config.Repo,
                 AutoSize = true,
-                Location = new Point(28, 526),
+                Location = new Point(28, 556),
                 Font = new Font("Segoe UI", 8.5f),
                 ForeColor = Muted,
                 LinkColor = Accent,
@@ -405,10 +573,11 @@ namespace RenuxcordRust.Installer
 
             Controls.AddRange(new Control[]
             {
-                header, phoenixTitle, phoenixLabel, installedTitle, installedLabel, desktopBox, startBox,
+                header, phoenixTitle, phoenixLabel, installedTitle, installedLabel, phoenixBox, desktopBox, startBox,
                 installButton, uninstallButton, folderButton, bar, logBox, footer
             });
 
+            phoenixBox.CheckedChanged += delegate { RefreshStatus(); };
             installButton.Click += delegate { Run(true); };
             uninstallButton.Click += delegate { Run(false); };
             folderButton.Click += delegate
@@ -417,7 +586,7 @@ namespace RenuxcordRust.Installer
             };
 
             RefreshStatus();
-            Log("Ready to install " + Config.Name + " " + Config.Version + ". Nothing is downloaded: everything it installs is inside this setup.");
+            Log("Ready to install " + Config.Name + " " + Config.Version + ". Everything it installs is inside this setup, except Discord Phoenix, which comes from Discord's own servers and is checked against its SHA-256.");
         }
 
         static Label Caption(string text, Point location)
@@ -490,10 +659,13 @@ namespace RenuxcordRust.Installer
         void RefreshStatus()
         {
             List<string> installs = Core.PhoenixInstalls();
-            phoenixLabel.Text = installs.Count == 0
-                ? "Not found. Install Discord Phoenix first; Renuxcord RUST runs on it, not on regular Discord."
-                : "Found at " + string.Join(", ", installs);
-            phoenixLabel.ForeColor = installs.Count == 0 ? Accent : Text1;
+            bool found = installs.Count > 0;
+            phoenixLabel.Text = found
+                ? "Found at " + string.Join(", ", installs)
+                : "Not installed yet. Renuxcord RUST runs on Discord Phoenix, not on regular Discord.";
+            phoenixLabel.ForeColor = found ? Text1 : Accent;
+            phoenixBox.Visible = !found;
+            bool willHavePhoenix = found || phoenixBox.Checked;
 
             string version = Core.InstalledVersion();
             installedLabel.Text = Core.IsInstalled
@@ -502,8 +674,8 @@ namespace RenuxcordRust.Installer
             installButton.Text = Core.IsInstalled ? "Update / Repair" : "Install";
             uninstallButton.Enabled = Core.IsInstalled;
             folderButton.Enabled = Directory.Exists(Core.InstallDir);
-            startBox.Enabled = installs.Count > 0;
-            if (installs.Count == 0) startBox.Checked = false;
+            startBox.Enabled = willHavePhoenix;
+            if (!willHavePhoenix) startBox.Checked = false;
         }
 
         void Log(string line)
@@ -516,17 +688,31 @@ namespace RenuxcordRust.Installer
             logBox.AppendText(line + Environment.NewLine);
         }
 
+        void ShowProgress(int percent)
+        {
+            if (InvokeRequired)
+            {
+                BeginInvoke(new Action<int>(ShowProgress), percent);
+                return;
+            }
+            bar.Style = ProgressBarStyle.Continuous;
+            bar.Value = Math.Max(0, Math.Min(100, percent));
+        }
+
         void SetBusy(bool busy)
         {
             installButton.Enabled = !busy;
             uninstallButton.Enabled = !busy && Core.IsInstalled;
             desktopBox.Enabled = !busy;
+            phoenixBox.Enabled = !busy;
+            bar.Style = ProgressBarStyle.Marquee;
             bar.Visible = busy;
         }
 
         void Run(bool install)
         {
             bool desktop = desktopBox.Checked;
+            bool phoenix = phoenixBox.Visible && phoenixBox.Checked;
             bool start = startBox.Checked && startBox.Enabled;
             SetBusy(true);
 
@@ -536,7 +722,7 @@ namespace RenuxcordRust.Installer
                 {
                     if (install)
                     {
-                        Core.Install(desktop, Log);
+                        Core.Install(desktop, phoenix, Log, ShowProgress);
                         Log("Done. " + Config.Name + " " + Config.Version + " is installed.");
                         if (start) Core.Start(Log);
                         else Log("Start it from the \"" + Config.Name + "\" shortcut.");
@@ -589,7 +775,7 @@ namespace RenuxcordRust.Installer
             return 0;
         }
 
-        // --install [--no-desktop] [--start] | --uninstall | --status
+        // --install [--with-discord] [--no-desktop] [--start] | --uninstall | --status
         static int RunCli(string[] args)
         {
             AttachConsole(-1);
@@ -606,7 +792,8 @@ namespace RenuxcordRust.Installer
                 }
                 else if (args.Contains("--install"))
                 {
-                    Core.Install(!args.Contains("--no-desktop"), log);
+                    bool phoenix = args.Contains("--with-discord") && Core.PhoenixInstalls().Count == 0;
+                    Core.Install(!args.Contains("--no-desktop"), phoenix, log, null);
                     log(Config.Name + " " + Config.Version + " installed.");
                     if (args.Contains("--start")) Core.Start(log);
                 }

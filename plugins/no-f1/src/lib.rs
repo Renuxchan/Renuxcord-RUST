@@ -1,6 +1,6 @@
 use std::cell::RefCell;
 
-use sunbird::plugin::{
+use renuxcord::plugin::{
    log::{
       Level,
       write,
@@ -10,7 +10,7 @@ use sunbird::plugin::{
       take,
    },
 };
-use sunbird_sdk::Tweak;
+use renuxcord_sdk::Tweak;
 
 thread_local! {
    static HELD: RefCell<Option<Held>> = const { RefCell::new(None) };
@@ -18,7 +18,7 @@ thread_local! {
 
 struct NoF1;
 
-#[sunbird_sdk::plugin(
+#[renuxcord_sdk::plugin(
    platform: "desktop",
    grants: [],
    description: "Stops F1 from opening Discord's help page (Desktop)",

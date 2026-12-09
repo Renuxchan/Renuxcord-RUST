@@ -5,7 +5,7 @@
 // usage: node web/tools/bundle-plugins.ts   (esbuild on PATH, or ESBUILD=path/to/esbuild)
 //        node web/tools/bundle-plugins.ts --out <dir> [name...]   bundles only, unlisted ones too, for dev builds
 //                                                                  (external plugins only when named)
-// The bundles are not committed: CI runs this for the `site` release that sunbird-tools/site deploys.
+// The bundles are not committed: CI runs this for the `site` release that Renuxchan/Renuxcord-RUST deploys.
 // It also writes web/version.json, what the site ships, for the runtime's update check (crates/runtime/src/update.rs):
 // the loader's baked version and the CRC-32 of each loader, desktop launcher and plugin bundle.
 // The native artifacts next to them come from `nu scripts/site.nu web`, which CI also runs:
@@ -36,7 +36,7 @@ interface Packed {
   manifest: { description: string; warning?: string; unlisted?: boolean; platform?: Phoenix.Manifest['platform'] };
 }
 
-// web/discord.json's `loaders`, a Discord build that this Sunbird no longer runs on mapped to the last release
+// web/discord.json's `loaders`, a Discord build that this Renuxcord RUST no longer runs on mapped to the last release
 // that did (and the sha256 of its site.tar.gz, for nix/release.nix to fetch), as version.json's `discord_loaders`: the build's release, that release's loader version, and the CRC-32
 // of each desktop loader in it by platform (`linux-x86_64`, `macos-arm64`, `windows-x86_64`). The loaders come from
 // the release's site.tar.gz, which scripts/old-loaders.sh unpacks into web/loaders/<release>/ for the site to serve
@@ -92,7 +92,7 @@ const banner = (manifest: Phoenix.Manifest): string => {
     manifest.enabled === false && '// @enabled false',
     manifest.warning && `// @warning ${manifest.warning}`,
     manifest.unlisted && '// @unlisted',
-    manifest.minSunbird && `// @min-sunbird ${manifest.minSunbird}`,
+    manifest.minRenuxcord && `// @min-renuxcord ${manifest.minRenuxcord}`,
     permissions.length > 0 && `// @permissions ${permissions.join(' ')}`,
   ].filter((line): line is string => typeof line === 'string').join('\n');
 };
@@ -113,7 +113,7 @@ const bannerManifest = (source: string): Packed['manifest'] => {
   };
 };
 
-// The sunbird:manifest custom section crates/plugin-pack writes, in the component or a core module it nests.
+// The renuxcord:manifest custom section crates/plugin-pack writes, in the component or a core module it nests.
 const wasmManifest = (bytes: Buffer): Packed['manifest'] | undefined => {
   const leb = (at: number): [number, number] => {
     let value = 0;
@@ -132,7 +132,7 @@ const wasmManifest = (bytes: Buffer): Packed['manifest'] | undefined => {
       at = body + size;
       if (id === 0) {
         const [length, name] = leb(body);
-        if (bytes.toString('utf8', name, name + length) === 'sunbird:manifest') {
+        if (bytes.toString('utf8', name, name + length) === 'renuxcord:manifest') {
           return JSON.parse(bytes.toString('utf8', name + length, at));
         }
       } else if (component && (id === 1 || id === 4)) {
@@ -291,7 +291,7 @@ if (existsSync(so)) {
   const loader_crcs = Object.fromEntries(loaders.map((name) => [name, crc32(readFileSync(`${out}${name}`))]));
   // The desktop launchers compare these with their own copy and replace themselves before starting Discord.
   const launcher_crcs = Object.fromEntries(
-    ['sunbird-linux.sh', 'sunbird-macos.sh', 'sunbird-windows-x86_64.exe', 'sunbird-windows-aarch64.exe']
+    ['renuxcord-linux.sh', 'renuxcord-macos.sh', 'renuxcord-rust-windows-x86_64.exe', 'renuxcord-rust-windows-aarch64.exe']
       .filter((name) => existsSync(`${out}${name}`))
       .map((name) => [name, crc32(readFileSync(`${out}${name}`))]),
   );
@@ -307,7 +307,18 @@ if (existsSync(so)) {
     fileURLToPath(new URL('../version.json', import.meta.url)),
     JSON.stringify({ loader, loader_crcs, launcher_crcs, plugins, wasm_plugins, discord_loaders }, null, 2) + '\n',
   );
+} else if (process.env.LOADER_VERSION !== undefined) {
+  // A desktop-only site (scripts/build-site.ps1): no loaders to list, since desktop installs never download
+  // one, so version.json only carries the plugins' CRC-32s for the runtime's plugin update check.
+  const plugins = Object.fromEntries(
+    index.filter(({ format }) => format !== 'wasm').map(({ name }) => [name, crc32(readFileSync(`${out}${name}.js`))]),
+  );
+  const wasm_plugins = Object.fromEntries(wasm.map((name) => [name, crc32(readFileSync(`${out}${name}.wasm`))]));
+  writeFileSync(
+    fileURLToPath(new URL('../version.json', import.meta.url)),
+    JSON.stringify({ loader: process.env.LOADER_VERSION, plugins, wasm_plugins }, null, 2) + '\n',
+  );
 } else {
-  console.log('no libphoenix-android-arm64.so, leaving web/version.json as it is');
+  console.log('no libphoenix-android-arm64.so and no LOADER_VERSION, leaving web/version.json as it is');
 }
 console.log(`bundled ${index.map((p) => p.name).join(', ')}`);

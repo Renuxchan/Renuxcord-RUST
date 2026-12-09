@@ -51,7 +51,7 @@ fn spawn_reaped(command: &mut Command) -> Result<(), Error> {
          }
       })?;
    let _ = thread::Builder::new()
-      .name("sunbird-reap".to_owned())
+      .name("renuxcord-reap".to_owned())
       .spawn(move || child.wait());
    Ok(())
 }
@@ -83,7 +83,7 @@ fn osascript(line: &str, title: &str, body: &str) -> Option<String> {
       .then(|| String::from_utf8_lossy(&output.stdout).trim().to_owned())
 }
 
-const AGENT_LABEL: &str = "tools.sunbird.launcher";
+const AGENT_LABEL: &str = "com.renuxcord.rust.launcher";
 
 fn launch_agent() -> Option<PathBuf> {
    std::env::var_os("HOME")
@@ -123,16 +123,16 @@ impl DesktopHost for Host {
       .is_some_and(|button| button == "Yes")
    }
 
-   /// `$SUNBIRD`, which `sunbird-macos.sh` sets in the copy's
-   /// `LSEnvironment`, else where it installs `Sunbird.app`.
+   /// `$RENUXCORD`, which `renuxcord-macos.sh` sets in the copy's
+   /// `LSEnvironment`, else where it installs `RenuxcordRUST.app`.
    fn launcher() -> Option<PathBuf> {
       let home = std::env::var_os("HOME").map(PathBuf::from);
-      std::env::var_os("SUNBIRD")
+      std::env::var_os("RENUXCORD")
          .map(PathBuf::from)
          .into_iter()
-         .chain([PathBuf::from("/Applications/Sunbird.app")])
-         .chain(home.map(|home| home.join("Applications/Sunbird.app")))
-         .find(|app| app.join("Contents/MacOS/sunbird").is_file())
+         .chain([PathBuf::from("/Applications/RenuxcordRUST.app")])
+         .chain(home.map(|home| home.join("Applications/RenuxcordRUST.app")))
+         .find(|app| app.join("Contents/MacOS/renuxcord").is_file())
    }
 
    fn set_autostart(mode: Autostart) -> Result<(), Error> {
@@ -146,7 +146,7 @@ impl DesktopHost for Host {
          };
       }
       let app =
-         Self::launcher().ok_or_else(|| platform("Sunbird.app is not installed".to_owned()))?;
+         Self::launcher().ok_or_else(|| platform("RenuxcordRUST.app is not installed".to_owned()))?;
       let plist = format!(
          "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE plist PUBLIC \"-//Apple//DTD PLIST \
           1.0//EN\" \"http://www.apple.com/DTDs/PropertyList-1.0.dtd\">\n<plist \
@@ -483,7 +483,7 @@ extern "C" fn tray_clicked(_this: Id, _selector: Sel, sender: Id) {
    else {
       return;
    };
-   spawn("sunbird-tray", move || action.run());
+   spawn("renuxcord-tray", move || action.run());
 }
 
 /// Runs `work` on a thread of its own, since `AppKit`'s may not block.
@@ -525,8 +525,8 @@ fn start_status_item() {
    // life of the process.
    unsafe {
       let bar = send(class(c"NSStatusBar"), sel(c"systemStatusBar"));
-      let target = target_object(c"SunbirdTrayTarget", &[(
-         c"sunbirdTray:",
+      let target = target_object(c"RenuxcordTrayTarget", &[(
+         c"renuxcordTray:",
          tray_clicked as *const c_void,
          c"v@:@",
       )]);
@@ -565,7 +565,7 @@ fn start_status_item() {
                   send(class(c"NSMenuItem"), sel(c"alloc")),
                   sel(c"initWithTitle:action:keyEquivalent:"),
                   ns_string(action.label()),
-                  sel(c"sunbirdTray:"),
+                  sel(c"renuxcordTray:"),
                   // An uppercase key adds Shift to the default Command, so
                   // the menu shows the monitor's Shift-Command-X.
                   ns_string(if matches!(action, TrayAction::OpenDevtools) {
@@ -592,7 +592,7 @@ struct Shortcut {
    run:       fn(),
 }
 
-/// Sunbird's shortcuts while Discord is focused: Command-Shift-X opens its
+/// Renuxcord RUST's shortcuts while Discord is focused: Command-Shift-X opens its
 /// `DevTools`, which Discord leaves free. Matched by physical key code so
 /// non-Latin layouts (Russian, Greek, etc.) trigger the same key.
 const KVK_ANSI_X: u16 = 0x07;
@@ -661,7 +661,7 @@ extern "C" fn key_down(_block: *const Block, event: Id) -> Id {
    };
    log::info!("shortcuts: key {}", shortcut.label);
    // Opening spawns a browser, which must not block the main thread.
-   spawn("sunbird-shortcut", shortcut.run);
+   spawn("renuxcord-shortcut", shortcut.run);
    ptr::null_mut()
 }
 

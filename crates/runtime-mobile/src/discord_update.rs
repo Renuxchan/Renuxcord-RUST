@@ -271,7 +271,7 @@ pub fn check() {
          }
          crate::patches::banners::show_banner(
             "Discord update available".to_owned(),
-            Some(format!("{name}, checked for Sunbird. Tap to update")),
+            Some(format!("{name}, checked for Renuxcord RUST. Tap to update")),
             Some("res://ic_mana_puzzle_piece_retry".to_owned()),
             Some(crate::ACCENT),
             // Stays until tapped, since it shows once per build.
@@ -291,7 +291,7 @@ fn newer() -> Result<Option<Build>, String> {
    if cfg!(target_arch = "x86_64") {
       return Ok(None);
    }
-   if !crate::loader::sunbird_signed() {
+   if !crate::loader::renuxcord_signed() {
       return Err("signed with another key, so an update signed here cannot replace it".to_owned());
    }
    let url = phoenix_runtime::update::channel().android_builds();
@@ -418,7 +418,7 @@ fn update(build: &Build) -> Result<(), String> {
          })
          .chain(
             [
-               "Download the Sunbird loader",
+               "Download the Renuxcord RUST loader",
                "Patch and sign",
                "Open the installer",
             ]
@@ -630,7 +630,7 @@ fn download(build: &Build, name: &str, progress: &mut Progress) -> Result<Vec<u8
    let found = phoenix_runtime::hex(&hash.finalize());
    if found != split.sha256 {
       return Err(format!(
-         "{} differs from the build Sunbird checked",
+         "{} differs from the build Renuxcord RUST checked",
          label(name)
       ));
    }

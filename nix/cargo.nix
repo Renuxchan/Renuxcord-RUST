@@ -108,7 +108,7 @@ in
   common = {
     inherit src version;
     cargoVendorDir = vendor craneNightly;
-    pname = "sunbird";
+    pname = "renuxcord";
     strictDeps = true;
     CARGO_PROFILE = "dev";
     nativeBuildInputs = [

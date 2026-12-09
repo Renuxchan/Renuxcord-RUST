@@ -1,10 +1,10 @@
 use std::cell::RefCell;
 
-use exports::sunbird::plugin::{
+use exports::renuxcord::plugin::{
    messages_handler,
    rewrite_handler,
 };
-use sunbird::plugin::{
+use renuxcord::plugin::{
    gateway::{
       Filter,
       Payload,
@@ -20,7 +20,7 @@ use sunbird::plugin::{
    },
    types::Place,
 };
-use sunbird_sdk::Event;
+use renuxcord_sdk::Event;
 
 /// Tracking parameters on every host. A trailing `*` matches any suffix.
 const EVERYWHERE: &[&str] = &[
@@ -398,7 +398,7 @@ thread_local! {
 
 struct ClearUrls;
 
-#[sunbird_sdk::plugin(
+#[renuxcord_sdk::plugin(
    grants: [rewrite, messages],
    description: "Removes tracking parameters from links you send and receive",
    version: "0.4.0",

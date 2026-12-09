@@ -1,4 +1,4 @@
-#[derive(sunbird_sdk::Settings)]
+#[derive(renuxcord_sdk::Settings)]
 #[expect(dead_code, reason = "the host reads these switches itself")]
 struct Options {
    #[setting(
@@ -22,7 +22,7 @@ struct Options {
 
 struct NoPendingCount;
 
-#[sunbird_sdk::plugin(
+#[renuxcord_sdk::plugin(
    platform: "desktop",
    settings: Options,
    grants: [],

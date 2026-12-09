@@ -1,4 +1,4 @@
-//! The Discord update page: what the update brings and what Sunbird checked,
+//! The Discord update page: what the update brings and what Renuxcord RUST checked,
 //! then the overall progress over a list of steps that grows as each starts,
 //! each with its own bar as on the site's patcher, and the failure or the
 //! hand-off to Android's installer.
@@ -116,8 +116,8 @@ fn offer(build: &Build, installed: &str) -> Tree {
       ]),
       column(10.0, vec![
          label("What was checked", 13.0, 700, Color::Muted.argb()),
-         check("Sunbird's CI checked Discord's signature before listing it"),
-         check("Sunbird's patches and plugin hooks fit this build"),
+         check("Renuxcord RUST's CI checked Discord's signature before listing it"),
+         check("Renuxcord RUST's patches and plugin hooks fit this build"),
          check("Each download matches its pinned SHA-256 before it installs"),
       ]),
       button(

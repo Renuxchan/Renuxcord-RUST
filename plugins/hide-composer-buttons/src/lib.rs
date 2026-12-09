@@ -1,4 +1,4 @@
-#[derive(sunbird_sdk::Settings)]
+#[derive(renuxcord_sdk::Settings)]
 #[expect(dead_code, reason = "the host reads these switches itself")]
 struct Options {
    #[setting(
@@ -21,7 +21,7 @@ struct Options {
 
 struct HideComposerButtons;
 
-#[sunbird_sdk::plugin(
+#[renuxcord_sdk::plugin(
    settings: Options,
    grants: [],
    description: "Hides extra buttons in the message bar (Gift, Voice Message, etc.)",

@@ -821,10 +821,10 @@ mod macos {
       }
 
       /// Points Discord's relaunch after an update at the launcher in
-      /// `$SUNBIRD`, set by the copy's Info.plist, since the updated bundle is
+      /// `$RENUXCORD`, set by the copy's Info.plist, since the updated bundle is
       /// signed by Discord again and ignores the loader.
       fn install(image: &Image<'static>, ix: &crate::located::LazyIndex<'_>) {
-         const SCRIPT: &[u8] = br#"while kill -0 $0 2>&-;do sleep .2;done;/usr/bin/open -n "${SUNBIRD:-$1}";rm -rf "$2""#;
+         const SCRIPT: &[u8] = br#"while kill -0 $0 2>&-;do sleep .2;done;/usr/bin/open -n "${RENUXCORD:-$1}";rm -rf "$2""#;
 
          let at = match crate::located::get("macos::relaunch_script", || {
             phoenix_sigs::locate::macos::relaunch_script(ix)

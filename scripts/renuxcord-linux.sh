@@ -1,43 +1,43 @@
 #!/bin/sh
-# Installs Sunbird for Desktop Phoenix on Linux: a launcher that preloads the
+# Installs Renuxcord RUST for Desktop Phoenix on Linux: a launcher that preloads the
 # loader into Discord, and a desktop entry for it. Discord's own files stay
-# untouched apart from its desktop entry, so its updates never undo Sunbird.
+# untouched apart from its desktop entry, so its updates never undo Renuxcord RUST.
 #
-#   curl -fsSL https://assets.sunbird.tools/plugins/sunbird-linux.sh | sh
-#   curl -fsSL https://assets.sunbird.tools/plugins/sunbird-linux.sh | sh -s -- /path/to/Discord.AppImage
-#   curl -fsSL https://assets.sunbird.tools/plugins/sunbird-linux.sh | sh -s -- --no-runtime
-#   curl -fsSL https://assets.sunbird.tools/plugins/sunbird-linux.sh | sh -s -- --uninstall
-#   curl -fsSL https://assets.sunbird.tools/plugins/sunbird-linux.sh | sh -s -- --channel prerelease
+#   curl -fsSL https://renuxchan.github.io/Renuxcord-RUST/plugins/renuxcord-linux.sh | sh
+#   curl -fsSL https://renuxchan.github.io/Renuxcord-RUST/plugins/renuxcord-linux.sh | sh -s -- /path/to/Discord.AppImage
+#   curl -fsSL https://renuxchan.github.io/Renuxcord-RUST/plugins/renuxcord-linux.sh | sh -s -- --no-runtime
+#   curl -fsSL https://renuxchan.github.io/Renuxcord-RUST/plugins/renuxcord-linux.sh | sh -s -- --uninstall
+#   curl -fsSL https://renuxchan.github.io/Renuxcord-RUST/plugins/renuxcord-linux.sh | sh -s -- --channel prerelease
 #
 # The launcher runs a newer copy of this with --launcher-only, which rewrites
 # the launcher and the desktop entries and keeps the loader it has.
 #
-# --channel stable|prerelease (or SUNBIRD_CHANNEL) picks where Sunbird updates
-# from and saves it in launcher.conf, where Sunbird's settings switch it too.
-# The launcher takes SUNBIRD_CHANNEL as well, so a prerelease that won't start
-# goes back with `SUNBIRD_CHANNEL=stable ~/.local/share/sunbird/sunbird`.
+# --channel stable|prerelease (or RENUXCORD_CHANNEL) picks where Renuxcord RUST updates
+# from and saves it in launcher.conf, where Renuxcord RUST's settings switch it too.
+# The launcher takes RENUXCORD_CHANNEL as well, so a prerelease that won't start
+# goes back with `RENUXCORD_CHANNEL=stable ~/.local/share/renuxcord-rust/renuxcord`.
 #
-# SUNBIRD_SITE points it at a local server for testing.
+# RENUXCORD_SITE points it at a local server for testing.
 set -eu
 
-site=${SUNBIRD_SITE:-https://assets.sunbird.tools}
+site=${RENUXCORD_SITE:-https://renuxchan.github.io/Renuxcord-RUST}
 data=${XDG_DATA_HOME:-$HOME/.local/share}
-home=$data/sunbird
+home=$data/renuxcord-rust
 # Discord rewrites this entry on every start while it has X-Discord-AppImage.
 entry=$data/applications/com.discord.libdiscord.desktop
-old_entry=$data/applications/sunbird.desktop
-gate_entry=$data/applications/sunbird-gate-only.desktop
+old_entry=$data/applications/renuxcord.desktop
+gate_entry=$data/applications/renuxcord-gate-only.desktop
 
 if [ "${1:-}" = --uninstall ]; then
-   # The login entry Sunbird's settings add (`crates/ui-desktop/src/linux.rs`).
-   rm -rf "$home" "$entry" "$old_entry" "$gate_entry" "${XDG_CONFIG_HOME:-$HOME/.config}/autostart/sunbird.desktop"
-   echo "Sunbird is uninstalled. Discord itself was not changed."
+   # The login entry Renuxcord RUST's settings add (`crates/ui-desktop/src/linux.rs`).
+   rm -rf "$home" "$entry" "$old_entry" "$gate_entry" "${XDG_CONFIG_HOME:-$HOME/.config}/autostart/renuxcord.desktop"
+   echo "Renuxcord RUST is uninstalled. Discord itself was not changed."
    exit 0
 fi
 
 no_runtime=''
 launcher_only=''
-channel=${SUNBIRD_CHANNEL:-}
+channel=${RENUXCORD_CHANNEL:-}
 while :; do
    case ${1:-} in
       --no-runtime | --gate-only) no_runtime=1 ;;
@@ -54,7 +54,7 @@ done
 case $channel in
    '' | stable | prerelease) ;;
    *)
-      echo "There is no Sunbird channel named '$channel'. Use stable or prerelease." >&2
+      echo "There is no Renuxcord RUST channel named '$channel'. Use stable or prerelease." >&2
       exit 1
       ;;
 esac
@@ -69,7 +69,7 @@ case $site in
    https://*) proto='=https' ;;
    http://127.0.0.1 | http://127.0.0.1[:/]* | http://localhost | http://localhost[:/]*) proto='=http' ;;
    *)
-      echo "SUNBIRD_SITE must be https:// or a localhost server, not $site" >&2
+      echo "RENUXCORD_SITE must be https:// or a localhost server, not $site" >&2
       exit 1
       ;;
 esac
@@ -78,12 +78,12 @@ esac
 # need escaping for the rest.
 case $home in
    *[[:space:]:\"\$\`\\\']*)
-      echo "Sunbird can't be installed under $home: set XDG_DATA_HOME to a path without spaces, colons or quotes." >&2
+      echo "Renuxcord RUST can't be installed under $home: set XDG_DATA_HOME to a path without spaces, colons or quotes." >&2
       exit 1
       ;;
 esac
 
-script="curl -fsSL $site/plugins/sunbird-linux.sh | sh -s --"
+script="curl -fsSL $site/plugins/renuxcord-linux.sh | sh -s --"
 discord=${1:-}
 if [ -n "$discord" ] && [ ! -f "$discord" ]; then
    echo "No file at $discord. Pass the path of Discord Phoenix's AppImage:" >&2
@@ -171,7 +171,7 @@ case ${machine:-$(uname -m)} in
    3e00 | x86_64 | amd64) platform=linux-x86_64 ;;
    b700 | aarch64 | arm64) platform=linux-aarch64 ;;
    *)
-      echo "Sunbird has Linux loaders for x86-64 and arm64 only, and $discord is neither." >&2
+      echo "Renuxcord RUST has Linux loaders for x86-64 and arm64 only, and $discord is neither." >&2
       exit 1
       ;;
 esac
@@ -202,7 +202,7 @@ mkdir -p "$home" "$data/applications"
 # and keeps the one it has when offline. Each run downloads to its own file, so
 # two starts at once never load a half-written one. It is written beside and
 # renamed into place, since a running launcher may be what rewrites it.
-cat >"$home/sunbird.new" <<EOF
+cat >"$home/renuxcord.new" <<EOF
 #!/bin/sh
 home=$(q "$home")
 site=$(q "$site")
@@ -230,27 +230,27 @@ mapped() {
       }
       END { if (release != "" && version != "" && crc != "") print release, version, crc }'
 }
-# Sunbird's settings write this into the runtime's home; a loader that is
+# Renuxcord RUST's settings write this into the runtime's home; a loader that is
 # already here is kept when they turn updates off. --update always checks.
-conf="\${LIBDISCORD_DATA_DIR:-\${XDG_DATA_HOME:-\$HOME/.local/share}/discord-phoenix}/sunbird/launcher.conf"
-# The update channel is launcher.conf's, or SUNBIRD_CHANNEL's (the installer's
-# --channel), which is saved there for Sunbird's settings and later starts. It
+conf="\${LIBDISCORD_DATA_DIR:-\${XDG_DATA_HOME:-\$HOME/.local/share}/discord-phoenix}/renuxcord-rust/launcher.conf"
+# The update channel is launcher.conf's, or RENUXCORD_CHANNEL's (the installer's
+# --channel), which is saved there for Renuxcord RUST's settings and later starts. It
 # is unset after, so a restart follows a switch made in the settings since.
 channel=\$(sed -n 's/^ *channel *= *//p' "\$conf" 2>/dev/null | tail -n 1 | tr -d ' \\r')
 [ "\$channel" = prerelease ] || channel=stable
-case \${SUNBIRD_CHANNEL:-} in
+case \${RENUXCORD_CHANNEL:-} in
    '') ;;
    stable | prerelease)
-      if [ "\$SUNBIRD_CHANNEL" != "\$channel" ]; then
+      if [ "\$RENUXCORD_CHANNEL" != "\$channel" ]; then
          mkdir -p "\${conf%/*}" &&
-            { grep -v '^ *channel *=' "\$conf" 2>/dev/null; echo "channel=\$SUNBIRD_CHANNEL"; } >"\$conf.\$\$" &&
+            { grep -v '^ *channel *=' "\$conf" 2>/dev/null; echo "channel=\$RENUXCORD_CHANNEL"; } >"\$conf.\$\$" &&
             mv -f "\$conf.\$\$" "\$conf"
       fi
-      channel=\$SUNBIRD_CHANNEL
+      channel=\$RENUXCORD_CHANNEL
       ;;
-   *) echo "Ignoring SUNBIRD_CHANNEL=\$SUNBIRD_CHANNEL, which is neither stable nor prerelease." >&2 ;;
+   *) echo "Ignoring RENUXCORD_CHANNEL=\$RENUXCORD_CHANNEL, which is neither stable nor prerelease." >&2 ;;
 esac
-unset SUNBIRD_CHANNEL
+unset RENUXCORD_CHANNEL
 base=\$site
 [ "\$channel" = prerelease ] && base=\$site/prerelease
 # Prerelease loaders carry -pre. in their version, so a loader from the other
@@ -267,23 +267,23 @@ if [ "\${1:-}" = --update ] || [ ! -f "\$home/libphoenix.so" ] || [ "\$have" != 
 fi
 # A changed installer on the site rewrites this launcher, and the new one
 # carries on with this start. Any failure keeps this one.
-crc=\$(printf '%s\\n' "\$manifest" | sed -n 's/.*"sunbird-linux.sh": *\([0-9]*\).*/\1/p')
-if [ -n "\$crc" ] && [ "\${1:-}" != --update ] && [ -z "\${SUNBIRD_SELF_UPDATED:-}" ] &&
+crc=\$(printf '%s\\n' "\$manifest" | sed -n 's/.*"renuxcord-linux.sh": *\([0-9]*\).*/\1/p')
+if [ -n "\$crc" ] && [ "\${1:-}" != --update ] && [ -z "\${RENUXCORD_SELF_UPDATED:-}" ] &&
    ! grep -qx 'auto_update=false' "\$conf" 2>/dev/null &&
    [ "\$crc" != "\$(cat "\$home/installer.crc" 2>/dev/null)" ]; then
    tmp=\$(mktemp "\$home/installer.XXXXXX")
-   if fetch --max-time 30 -o "\$tmp" "\$base/plugins/sunbird-linux.sh" &&
+   if fetch --max-time 30 -o "\$tmp" "\$base/plugins/renuxcord-linux.sh" &&
       [ "\$(head -c 9 "\$tmp")" = '#!/bin/sh' ] && [ "\$(crc32 "\$tmp")" = "\$crc" ] &&
-      SUNBIRD_SITE=\$site sh "\$tmp" --launcher-only "\$discord" >/dev/null 2>&1; then
+      RENUXCORD_SITE=\$site sh "\$tmp" --launcher-only "\$discord" >/dev/null 2>&1; then
       rm -f "\$tmp"
-      exec env SUNBIRD_SELF_UPDATED=1 "\$home/sunbird" "\$@"
+      exec env RENUXCORD_SELF_UPDATED=1 "\$home/renuxcord" "\$@"
    fi
    rm -f "\$tmp"
 fi
-unset SUNBIRD_SELF_UPDATED
-# The Discord build this start runs: one Sunbird's Updater tab staged, which
+unset RENUXCORD_SELF_UPDATED
+# The Discord build this start runs: one Renuxcord RUST's Updater tab staged, which
 # the swap below moves in, else the one install-discord.sh recorded, else the
-# one Sunbird last saw in this AppImage (its runtime keys that by the file's
+# one Renuxcord RUST last saw in this AppImage (its runtime keys that by the file's
 # size and time).
 root=\${discord%/bin/*}
 build=
@@ -322,7 +322,7 @@ case \$old in
 esac
 if [ -n "\$version" ] && [ "\$version" != "\$(cat "\$home/version" 2>/dev/null)" ]; then
    # A captive portal's page would otherwise replace the loader, and ld.so
-   # skips a preload it can't map, starting Discord without Sunbird.
+   # skips a preload it can't map, starting Discord without Renuxcord RUST.
    tmp=\$(mktemp "\$home/libphoenix.so.XXXXXX")
    if fetch --max-time 60 -o "\$tmp" "\$from" &&
       [ -n "\$want" ] && [ "\$(crc32 "\$tmp")" = "\$want" ]; then
@@ -335,18 +335,18 @@ fi
 [ "\${1:-}" = --update ] && exit 0
 # Without the loader Discord would only show its access gate.
 if [ ! -f "\$home/libphoenix.so" ]; then
-   msg="Sunbird hasn't been downloaded yet. Check your connection and open Sunbird again."
-   command -v notify-send >/dev/null 2>&1 && notify-send -a Sunbird Sunbird "\$msg"
+   msg="Renuxcord RUST hasn't been downloaded yet. Check your connection and open Renuxcord RUST again."
+   command -v notify-send >/dev/null 2>&1 && notify-send -a "Renuxcord RUST" "Renuxcord RUST" "\$msg"
    echo "\$msg" >&2
    exit 1
 fi
 while [ "\${1:-}" = --no-runtime ] || [ "\${1:-}" = --gate-only ]; do
-   export SUNBIRD_GATE_ONLY=1
+   export RENUXCORD_GATE_ONLY=1
    shift
 done
 # A second Discord hands off to the running one and exits, so one running
-# without Sunbird is restarted with it.
-pids= sunbird=
+# without Renuxcord RUST is restarted with it.
+pids= renuxcord=
 # Forking readlink, tr, and grep per process took seconds on a busy desktop.
 # awk reads each exe target literally from the first " -> ".
 exes=\$(QUOTING_STYLE=literal ls -l /proc/[0-9]*/exe 2>/dev/null | D=" -> \$discord" awk '
@@ -355,9 +355,9 @@ exes=\$(QUOTING_STYLE=literal ls -l /proc/[0-9]*/exe 2>/dev/null | D=" -> \$disc
 envs=\$(grep -lxzF "APPIMAGE=\$discord" /proc/[0-9]*/environ 2>/dev/null | sed 's|/environ\$||')
 for p in \$(printf '%s\\n' \$exes \$envs | sort -u); do
    pids="\$pids \${p#/proc/}"
-   grep -q libphoenix "\$p/maps" 2>/dev/null && sunbird=1
+   grep -q libphoenix "\$p/maps" 2>/dev/null && renuxcord=1
 done
-if [ -n "\$pids" ] && [ -z "\$sunbird" ]; then
+if [ -n "\$pids" ] && [ -z "\$renuxcord" ]; then
    kill \$pids 2>/dev/null
    for _ in 1 2 3 4 5 6 7 8 9 10; do
       alive=
@@ -366,11 +366,11 @@ if [ -n "\$pids" ] && [ -z "\$sunbird" ]; then
       sleep 0.5
    done
 fi
-# A build Sunbird's Updater tab staged beside the folder install-discord.sh
-# made replaces that folder while no Discord with Sunbird runs from it. Both
+# A build Renuxcord RUST's Updater tab staged beside the folder install-discord.sh
+# made replaces that folder while no Discord with Renuxcord RUST runs from it. Both
 # carry the script's marker, so nothing else is ever moved or removed.
 root=\${discord%/bin/*}
-if [ -z "\$sunbird" ] && [ "\$root" != "\$discord" ] && [ -f "\$root/.install-discord" ]; then
+if [ -z "\$renuxcord" ] && [ "\$root" != "\$discord" ] && [ -f "\$root/.install-discord" ]; then
    for staged in "\$root.update"/*/; do
       staged=\${staged%/}
       case \$staged in *.partial) continue ;; esac
@@ -389,12 +389,12 @@ fi
 export LD_PRELOAD="\$home/libphoenix.so\${LD_PRELOAD:+:\$LD_PRELOAD}"
 EOF
 if [ -n "$runner" ]; then
-   echo "exec $(q "$runner") \"\$discord\" \"\$@\"" >>"$home/sunbird.new"
+   echo "exec $(q "$runner") \"\$discord\" \"\$@\"" >>"$home/renuxcord.new"
 else
-   echo 'exec "$discord" "$@"' >>"$home/sunbird.new"
+   echo 'exec "$discord" "$@"' >>"$home/renuxcord.new"
 fi
-chmod +x "$home/sunbird.new"
-mv -f "$home/sunbird.new" "$home/sunbird"
+chmod +x "$home/renuxcord.new"
+mv -f "$home/renuxcord.new" "$home/renuxcord"
 # The launcher compares this with the site's installer to know when to
 # replace itself. A piped install has no file to hash, so its first start
 # fetches the installer once.
@@ -410,9 +410,9 @@ rm -f "$old_entry"
 cat >"$entry" <<EOF
 [Desktop Entry]
 Type=Application
-Name=Sunbird
-Comment=Discord with Sunbird
-Exec="$home/sunbird"$exec_args %U
+Name=Renuxcord RUST
+Comment=Discord with Renuxcord RUST
+Exec="$home/renuxcord"$exec_args %U
 Icon=com.discord.libdiscord
 StartupWMClass=com.discord.libdiscord
 Terminal=false
@@ -423,9 +423,9 @@ EOF
 cat >"$gate_entry" <<EOF
 [Desktop Entry]
 Type=Application
-Name=Sunbird (access gate only)
+Name=Renuxcord RUST (access gate only)
 Comment=Discord past the access gate, without plugins
-Exec="$home/sunbird" --no-runtime %U
+Exec="$home/renuxcord" --no-runtime %U
 Icon=com.discord.libdiscord
 Terminal=false
 Categories=Network;InstantMessaging;
@@ -433,18 +433,18 @@ EOF
 command -v update-desktop-database >/dev/null && update-desktop-database "$data/applications" || true
 
 if [ -n "$launcher_only" ] && [ -f "$home/libphoenix.so" ]; then
-   echo "Sunbird's launcher is refreshed."
+   echo "Renuxcord RUST's launcher is refreshed."
    exit 0
 fi
 
 # First download now, so a missing network shows up here rather than as a
-# Discord without Sunbird.
-echo "Downloading Sunbird${channel:+ ($channel)}..."
+# Discord without Renuxcord RUST.
+echo "Downloading Renuxcord RUST${channel:+ ($channel)}..."
 rm -f "$home/version"
-SUNBIRD_CHANNEL=$channel "$home/sunbird" --update
+RENUXCORD_CHANNEL=$channel "$home/renuxcord" --update
 if [ -f "$home/libphoenix.so" ]; then
-   echo "Sunbird is installed. Open \"Sunbird\" from your app menu to start Discord with it."
+   echo "Renuxcord RUST is installed. Open \"Renuxcord RUST\" from your app menu to start Discord with it."
 else
-   echo "Installed, but downloading Sunbird failed. It will retry each time you open it." >&2
+   echo "Installed, but downloading Renuxcord RUST failed. It will retry each time you open it." >&2
 fi
 echo "It runs Discord from $discord: if you move or replace that file, run this again."

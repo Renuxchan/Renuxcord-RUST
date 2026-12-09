@@ -1,11 +1,11 @@
-//! Keeps Sunbird's update channel and Discord's build together.
+//! Keeps Renuxcord RUST's update channel and Discord's build together.
 //!
 //! Turning the Updater tab's Prerelease Channel switch on first reads
 //! prerelease's `discord.json` (`discord_pins::fetch_for`). When the installed
 //! Discord is older than its pin, the channel stays where it is until that
 //! build is downloaded, checked and staged (`discord_update`), so the restart
 //! installs Discord and the prerelease loader together: on Windows and Linux
-//! Sunbird offers the download, on macOS Discord's own updater has to. Going
+//! Renuxcord RUST offers the download, on macOS Discord's own updater has to. Going
 //! back to Stable always works and never downgrades Discord.
 //!
 //! A prerelease start compares the installed Discord with prerelease's pin
@@ -37,13 +37,13 @@ use crate::{
    },
 };
 
-/// In Sunbird's home, the last prerelease pin a start asked to download.
+/// In Renuxcord RUST's home, the last prerelease pin a start asked to download.
 /// Apart from `discord_prompt`'s record, so a stable offer never hides it.
 const PROMPTED: &str = "discord-prerelease.prompted";
-/// In Sunbird's home, the last prerelease pin a start warned was older than
+/// In Renuxcord RUST's home, the last prerelease pin a start warned was older than
 /// the installed Discord.
 const WARNED: &str = "discord-prerelease.warned";
-const INSTALL_DISCORD: &str = "curl -fsSL https://assets.sunbird.tools/plugins/install-discord.sh \
+const INSTALL_DISCORD: &str = "curl -fsSL https://renuxchan.github.io/Renuxcord-RUST/plugins/install-discord.sh \
                                | sh -s -- --channel prerelease";
 /// Discord's warning yellow.
 const WARNING: u32 = 0xFFF0_B232;
@@ -53,9 +53,9 @@ const BANNER_WAIT: Duration = Duration::from_secs(60);
 /// How this Discord gets the build a channel needs.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Updater {
-   /// Sunbird downloads and stages it for the launcher (Windows, and Linux
+   /// Renuxcord RUST downloads and stages it for the launcher (Windows, and Linux
    /// in a folder `scripts/install-discord.sh` made).
-   Sunbird,
+   Renuxcord,
    /// Linux outside such a folder, like an `AppImage`, which can't be
    /// replaced in place.
    #[cfg_attr(
@@ -141,20 +141,20 @@ pub fn decide(
    if installed_parts >= pinned {
       return Verdict::Switch;
    }
-   if updater == Updater::Sunbird && staged(&pin.version) {
+   if updater == Updater::Renuxcord && staged(&pin.version) {
       return Verdict::SwitchStaged {
          pin: pin.version.clone(),
       };
    }
    match updater {
-      Updater::Sunbird => Verdict::Download(pin.clone()),
+      Updater::Renuxcord => Verdict::Download(pin.clone()),
       Updater::Unmanaged | Updater::Discord => {
          Verdict::Refuse(update_first(updater, &pin.version))
       },
    }
 }
 
-/// Why a Discord Sunbird can't download has to be updated by hand first.
+/// Why a Discord Renuxcord RUST can't download has to be updated by hand first.
 fn update_first(updater: Updater, version: &str) -> String {
    match updater {
       Updater::Unmanaged => {
@@ -164,7 +164,7 @@ fn update_first(updater: Updater, version: &str) -> String {
              with `{INSTALL_DISCORD}`."
          )
       },
-      Updater::Discord | Updater::Sunbird => {
+      Updater::Discord | Updater::Renuxcord => {
          format!(
             "Prerelease needs Discord {version}. Update Discord to {version} or newer first \
              (Discord's own updater does), then turn this on again."
@@ -176,7 +176,7 @@ fn update_first(updater: Updater, version: &str) -> String {
 #[cfg(any(windows, target_os = "linux"))]
 fn updater() -> Updater {
    if crate::discord_update::can_download() {
-      Updater::Sunbird
+      Updater::Renuxcord
    } else {
       Updater::Unmanaged
    }
@@ -592,14 +592,14 @@ fn show(notice: Notice) {
 fn older_notice(pin: &Pin, installed: &str) -> Notice {
    let switch_back = NoticeAction::new("Switch to Stable", false, switch_to_stable);
    let updater = updater();
-   if updater == Updater::Sunbird && is_staged(&pin.version) {
+   if updater == Updater::Renuxcord && is_staged(&pin.version) {
       return sticky(
          &format!("Renuxcord RUST Prerelease needs Discord {}", pin.version),
          "It's downloaded. Restart Discord to install it, or switch back to Stable.",
          vec![NoticeAction::new("Restart", true, restart_for_discord), switch_back],
       );
    }
-   if updater != Updater::Sunbird {
+   if updater != Updater::Renuxcord {
       return sticky(
          &format!("Renuxcord RUST Prerelease needs Discord {}", pin.version),
          &format!(
@@ -722,14 +722,14 @@ mod tests {
    #[test]
    fn prerelease_waits_for_an_older_discord() {
       let pins = pins("2.0.100825");
-      let older = to_prerelease(Some("0.1.0.2498"), Ok(&pins), Updater::Sunbird);
+      let older = to_prerelease(Some("0.1.0.2498"), Ok(&pins), Updater::Renuxcord);
       assert_eq!(older, Verdict::Download(pins.pin.clone().unwrap()));
       assert_eq!(
-         to_prerelease(Some("2.0.100825"), Ok(&pins), Updater::Sunbird),
+         to_prerelease(Some("2.0.100825"), Ok(&pins), Updater::Renuxcord),
          Verdict::Switch
       );
       assert_eq!(
-         to_prerelease(Some("2.0.100900"), Ok(&pins), Updater::Sunbird),
+         to_prerelease(Some("2.0.100900"), Ok(&pins), Updater::Renuxcord),
          Verdict::Switch
       );
       // Staged by an earlier switch or the Updater row: the restart installs it.
@@ -738,7 +738,7 @@ mod tests {
             Channel::Prerelease,
             Some("0.1.0.2498"),
             Ok(&pins),
-            Updater::Sunbird,
+            Updater::Renuxcord,
             |version| version == "2.0.100825"
          ),
          Verdict::SwitchStaged {
@@ -751,7 +751,7 @@ mod tests {
    fn prerelease_refuses_what_it_cant_check_or_download() {
       let pins = pins("2.0.100825");
       assert!(matches!(
-         to_prerelease(Some("0.1.0.2498"), Err("HTTP 404"), Updater::Sunbird),
+         to_prerelease(Some("0.1.0.2498"), Err("HTTP 404"), Updater::Renuxcord),
          Verdict::Refuse(why) if why.contains("HTTP 404")
       ));
       assert!(matches!(
@@ -768,16 +768,16 @@ mod tests {
          Verdict::Switch
       );
       assert!(matches!(
-         to_prerelease(None, Ok(&pins), Updater::Sunbird),
+         to_prerelease(None, Ok(&pins), Updater::Renuxcord),
          Verdict::Refuse(_)
       ));
       assert!(matches!(
-         to_prerelease(Some("0.1.0.2498"), Ok(&self::pins("2.0.x")), Updater::Sunbird),
+         to_prerelease(Some("0.1.0.2498"), Ok(&self::pins("2.0.x")), Updater::Renuxcord),
          Verdict::Refuse(_)
       ));
       // Nothing pinned for this OS: nothing to wait for.
       assert_eq!(
-         to_prerelease(Some("0.1.0.2498"), Ok(&Pins::default()), Updater::Sunbird),
+         to_prerelease(Some("0.1.0.2498"), Ok(&Pins::default()), Updater::Renuxcord),
          Verdict::Switch
       );
    }
@@ -789,7 +789,7 @@ mod tests {
          decide(Channel::Stable, installed, pins, updater, |_| false)
       };
       assert_eq!(
-         to_stable(Some("2.0.100825"), Ok(&pins), Updater::Sunbird),
+         to_stable(Some("2.0.100825"), Ok(&pins), Updater::Renuxcord),
          Verdict::SwitchUntested {
             pin: "0.1.0.2498".to_owned(),
          }
@@ -800,11 +800,11 @@ mod tests {
       );
       // Older than stable's pin: the Updater row offers it after the restart.
       assert_eq!(
-         to_stable(Some("0.1.0.2383"), Ok(&pins), Updater::Sunbird),
+         to_stable(Some("0.1.0.2383"), Ok(&pins), Updater::Renuxcord),
          Verdict::Switch
       );
       assert_eq!(
-         to_stable(Some("2.0.100825"), Err("offline"), Updater::Sunbird),
+         to_stable(Some("2.0.100825"), Err("offline"), Updater::Renuxcord),
          Verdict::Switch
       );
       assert_eq!(to_stable(None, Ok(&pins), Updater::Unmanaged), Verdict::Switch);

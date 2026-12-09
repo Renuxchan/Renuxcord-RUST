@@ -3,11 +3,11 @@ use std::cell::{
    RefCell,
 };
 
-use exports::sunbird::plugin::{
+use exports::renuxcord::plugin::{
    discord_write_handler,
    ui_handler,
 };
-use sunbird::plugin::{
+use renuxcord::plugin::{
    discord::{
       Interceptor,
       Method,
@@ -36,14 +36,14 @@ use sunbird::plugin::{
       mount,
    },
 };
-use sunbird_sdk::{
+use renuxcord_sdk::{
    Api,
    Slot,
 };
 
 const KEY: &str = "enabled";
 
-#[derive(sunbird_sdk::Settings)]
+#[derive(renuxcord_sdk::Settings)]
 struct Options {
    #[setting(
       key = "enabled",
@@ -149,7 +149,7 @@ fn set(on: bool) {
 
 struct SilentTyping;
 
-#[sunbird_sdk::plugin(
+#[renuxcord_sdk::plugin(
    settings: Options,
    grants: [discord_write],
    description: "Prevents Discord from sending typing indicators",

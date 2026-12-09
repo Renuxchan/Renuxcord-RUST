@@ -153,7 +153,7 @@ impl TrayAction {
 }
 
 /// What the OS's notifications can show beyond a title and body. Whatever is
-/// missing falls back to Sunbird's own pages.
+/// missing falls back to Renuxcord RUST's own pages.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct NotifyCaps {
    /// Buttons, whose presses reach [`set_notification_handler`]'s handler.
@@ -238,8 +238,8 @@ trait DesktopHost {
       false
    }
 
-   /// The installed Sunbird launcher that starts Discord with the loader:
-   /// `sunbird.exe`, the Linux `sunbird` script, or `Sunbird.app`.
+   /// The installed Renuxcord RUST launcher that starts Discord with the loader:
+   /// `RenuxcordRUST.exe`, the Linux `renuxcord` script, or `RenuxcordRUST.app`.
    fn launcher() -> Option<PathBuf> {
       None
    }
@@ -279,7 +279,7 @@ pub fn start_tray(config: TrayConfig) {
    Os::start_tray();
 }
 
-/// The `DevTools` shortcut as Sunbird's pages name it: Command on macOS, where
+/// The `DevTools` shortcut as Renuxcord RUST's pages name it: Command on macOS, where
 /// Control-Shift-X would be out of place, Control elsewhere.
 pub const DEVTOOLS_SHORTCUT: &str = if cfg!(target_os = "macos") {
    "Cmd+Shift+X"
@@ -326,7 +326,7 @@ pub fn f1_taken() -> bool {
    TAKE_F1.load(Ordering::Relaxed)
 }
 
-/// Opens the Sunbird `DevTools` / Runtime Console in the default browser
+/// Opens the Renuxcord RUST `DevTools` / Runtime Console in the default browser
 /// ([`DEVTOOLS_SHORTCUT`] while Discord Phoenix is focused).
 pub fn open_devtools() {
    if let Some(config) = config() {
@@ -434,23 +434,23 @@ pub fn confirm(title: &str, body: &str) -> bool {
    Os::confirm(title, body)
 }
 
-/// The installed Sunbird launcher, when there is one.
+/// The installed Renuxcord RUST launcher, when there is one.
 #[must_use]
 pub fn launcher() -> Option<PathBuf> {
    Os::launcher()
 }
 
-/// Adds or removes the OS entry that starts Sunbird's launcher at login.
+/// Adds or removes the OS entry that starts Renuxcord RUST's launcher at login.
 pub fn set_autostart(mode: Autostart) -> Result<(), Error> {
    Os::set_autostart(mode)
 }
 
-/// Makes `discord://` links open Discord with Sunbird.
+/// Makes `discord://` links open Discord with Renuxcord RUST.
 pub fn claim_links() -> Result<(), Error> {
    Os::claim_links()
 }
 
-/// Makes Discord's own "open on startup" switch start Discord with Sunbird.
+/// Makes Discord's own "open on startup" switch start Discord with Renuxcord RUST.
 pub fn claim_startup() -> Result<(), Error> {
    Os::claim_startup()
 }
@@ -473,7 +473,7 @@ fn pressed(tag: &str, button: &str) {
    if let Some(&handler) = NOTIFICATION_HANDLER.get() {
       let (tag, button) = (tag.to_owned(), button.to_owned());
       let _ = std::thread::Builder::new()
-         .name("sunbird-notification".to_owned())
+         .name("renuxcord-notification".to_owned())
          .spawn(move || handler(&tag, &button));
    }
 }
@@ -546,7 +546,7 @@ mod tests {
 
    #[test]
    fn dashboard_html_is_embedded() {
-      assert!(DASHBOARD_HTML.contains("<title>Sunbird"));
+      assert!(DASHBOARD_HTML.contains("<title>Renuxcord RUST"));
       assert!(DASHBOARD_HTML.contains("/eval"));
       assert!(DASHBOARD_HTML.contains("/logs"));
    }

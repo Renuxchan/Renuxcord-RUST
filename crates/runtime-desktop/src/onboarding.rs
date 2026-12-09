@@ -1,4 +1,4 @@
-//! The first-launch modal: how the launcher starts Sunbird, saved to
+//! The first-launch modal: how the launcher starts Renuxcord RUST, saved to
 //! `launcher.conf` however it is closed. A modal hook that installed but never
 //! draws is a silent failure only this notices, so a modal that stays undrawn
 //! hands over to [`crate::recovery`].
@@ -45,7 +45,7 @@ static ANSWERED: AtomicBool = AtomicBool::new(false);
 /// Shows the modal once Discord draws, on a thread of its own.
 pub fn start() {
    let _ = thread::Builder::new()
-      .name("sunbird-onboarding".to_owned())
+      .name("renuxcord-onboarding".to_owned())
       .spawn(run);
 }
 
@@ -99,14 +99,14 @@ fn spec() -> PageModalSpec {
                .to_owned(),
          },
          switch(
-            "sunbird-onboard-auto-start",
+            "renuxcord-onboard-auto-start",
             "Start Renuxcord RUST on login",
             "Open Discord with Renuxcord RUST when you sign in to your computer.",
             config.auto_start,
             |config, on| config.auto_start = on,
          ),
          switch(
-            "sunbird-onboard-auto-update",
+            "renuxcord-onboard-auto-update",
             "Check for plugin updates on launch",
             "Say when catalog plugins have updates. Nothing installs until you apply it.",
             config.auto_update,

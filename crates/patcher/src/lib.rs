@@ -60,7 +60,7 @@ use crate::{
    },
 };
 
-const FONT_RESOLVER: &str = "assets/sunbird/font-resolver-v1.json";
+const FONT_RESOLVER: &str = "assets/renuxcord/font-resolver-v1.json";
 
 /// Finds the Android text renderer's Java font caches in the installed APK.
 pub fn font_resolver(apk: &[u8]) -> Result<Option<FontResolver>, Error> {
@@ -177,9 +177,9 @@ pub fn manifest_info(apk: &[u8]) -> Result<manifest::Info, Error> {
    manifest::read(&record.entry(apk).data()?)
 }
 
-/// Whether `apk` is signed with Sunbird's key, so an update this crate signs
+/// Whether `apk` is signed with Renuxcord RUST's key, so an update this crate signs
 /// installs over it.
-pub fn signed_by_sunbird(apk: &[u8]) -> Result<bool, Error> {
+pub fn signed_by_renuxcord(apk: &[u8]) -> Result<bool, Error> {
    sign::by_phoenix(apk)
 }
 

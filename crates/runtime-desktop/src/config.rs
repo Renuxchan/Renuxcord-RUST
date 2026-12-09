@@ -1,5 +1,5 @@
-//! `launcher.conf` in Sunbird's home: `key=value` lines that the launchers
-//! read too (`crates/inject`, `scripts/sunbird-{linux,macos}.sh`), so it stays
+//! `launcher.conf` in Renuxcord RUST's home: `key=value` lines that the launchers
+//! read too (`crates/inject`, `scripts/renuxcord-{linux,macos}.sh`), so it stays
 //! plain enough for `/bin/sh` and needs no parser crate there.
 
 use std::{

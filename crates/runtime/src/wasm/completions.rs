@@ -7,7 +7,7 @@ use crate::{
    WasmCompletions,
    wasm::{
       Guest,
-      bindings::sunbird::plugin::ui,
+      bindings::renuxcord::plugin::ui,
       imports::{
          next_id,
          refusal,

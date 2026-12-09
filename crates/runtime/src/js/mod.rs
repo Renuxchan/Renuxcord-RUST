@@ -521,7 +521,7 @@ impl Engine {
          .then_some(source)
          .ok_or_else(|| Error::Js(format!("the name {CONSOLE} belongs to the debug shell")))
          .and_then(|source| {
-            if let Some(min) = loaded.header.min_sunbird.as_deref().filter(|min| outdated(min)) {
+            if let Some(min) = loaded.header.min_renuxcord.as_deref().filter(|min| outdated(min)) {
                return Err(Error::Js(format!(
                   "needs Renuxcord RUST {min}, update Renuxcord RUST first"
                )));

@@ -1,6 +1,6 @@
 use std::cell::RefCell;
 
-use sunbird::plugin::{
+use renuxcord::plugin::{
    log::{
       Level,
       write,
@@ -10,7 +10,7 @@ use sunbird::plugin::{
       take,
    },
 };
-use sunbird_sdk::Tweak;
+use renuxcord_sdk::Tweak;
 
 thread_local! {
    static HELD: RefCell<Option<Held>> = const { RefCell::new(None) };
@@ -18,12 +18,12 @@ thread_local! {
 
 struct CtrlEnterSend;
 
-#[sunbird_sdk::plugin(
+#[renuxcord_sdk::plugin(
    platform: "desktop",
    grants: [],
    description: "Enter starts a new line and Ctrl+Enter sends (Desktop)",
    version: "0.1.0",
-   author: "Sunbird",
+   author: "Renuxcord RUST",
 )]
 impl Plugin for CtrlEnterSend {
    async fn init() -> Result<(), String> {

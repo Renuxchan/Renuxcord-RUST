@@ -1,6 +1,6 @@
 //! When a critical patch failed, Discord most likely updated past this
-//! Sunbird. This asks, through native dialogs that need none of the patches,
-//! whether to fetch a newer Sunbird, installs its loader over the running one
+//! Renuxcord RUST. This asks, through native dialogs that need none of the patches,
+//! whether to fetch a newer Renuxcord RUST, installs its loader over the running one
 //! and restarts Discord through the launcher.
 //!
 //! It also brings the installed launcher up to the site's, for installs from
@@ -41,7 +41,7 @@ pub fn start() {
       return;
    }
    let _ = std::thread::Builder::new()
-      .name("sunbird-recovery".to_owned())
+      .name("renuxcord-recovery".to_owned())
       .spawn(run);
 }
 
@@ -213,13 +213,13 @@ pub fn update_launcher(crcs: &BTreeMap<String, u32>) -> Result<bool, String> {
 }
 
 #[cfg(all(windows, target_arch = "x86_64"))]
-const LAUNCHER: &str = "sunbird-windows-x86_64.exe";
+const LAUNCHER: &str = "renuxcord-rust-windows-x86_64.exe";
 #[cfg(all(windows, target_arch = "aarch64"))]
-const LAUNCHER: &str = "sunbird-windows-aarch64.exe";
+const LAUNCHER: &str = "renuxcord-rust-windows-aarch64.exe";
 #[cfg(target_os = "linux")]
-const LAUNCHER: &str = "sunbird-linux.sh";
+const LAUNCHER: &str = "renuxcord-linux.sh";
 #[cfg(target_os = "macos")]
-const LAUNCHER: &str = "sunbird-macos.sh";
+const LAUNCHER: &str = "renuxcord-macos.sh";
 
 #[cfg(windows)]
 fn replace_launcher(_home: &Path, launcher: &Path, expected: u32) -> Result<bool, String> {
@@ -231,7 +231,7 @@ fn replace_launcher(_home: &Path, launcher: &Path, expected: u32) -> Result<bool
    let bytes = update::download_released(LAUNCHER, b"MZ", expected)?;
    swap(launcher, &bytes)?;
    // Held only when a launcher still runs; its next start removes it then.
-   let _ = std::fs::remove_file(launcher.with_file_name("sunbird.exe.old"));
+   let _ = std::fs::remove_file(launcher.with_file_name("RenuxcordRUST.exe.old"));
    Ok(true)
 }
 
@@ -249,12 +249,12 @@ fn replace_launcher(home: &Path, launcher: &Path, expected: u32) -> Result<bool,
       return Ok(false);
    }
    let script = if cfg!(target_os = "macos") {
-      // Sunbird.app in /Applications belongs to the admin who installed it.
+      // RenuxcordRUST.app in /Applications belongs to the admin who installed it.
       let contents = launcher.join("Contents");
       if !writable(&contents) || !writable(&contents.join("MacOS")) {
          return Ok(false);
       }
-      contents.join("MacOS/sunbird")
+      contents.join("MacOS/renuxcord")
    } else {
       launcher.to_path_buf()
    };
@@ -277,7 +277,7 @@ fn replace_launcher(home: &Path, launcher: &Path, expected: u32) -> Result<bool,
       .stdout(Stdio::null())
       .stderr(Stdio::null());
    if let Some(site) = script_value(&text, "site") {
-      command.env("SUNBIRD_SITE", site);
+      command.env("RENUXCORD_SITE", site);
    }
    let status = command.status();
    let _ = std::fs::remove_file(&tmp);
@@ -303,7 +303,7 @@ const fn writable(_dir: &Path) -> bool {
    true
 }
 
-/// `key`'s value in a launcher `sunbird-{linux,macos}.sh` generated, where
+/// `key`'s value in a launcher `renuxcord-{linux,macos}.sh` generated, where
 /// it is written single-quoted, with `'\''` for each quote inside.
 #[cfg(any(unix, test))]
 pub fn script_value(script: &str, key: &str) -> Option<String> {
@@ -407,7 +407,7 @@ fn swap(dest: &Path, bytes: &[u8]) -> Result<(), String> {
    swap_in(dest, bytes, |_| Ok(()))
 }
 
-/// Signed ad hoc like `sunbird-macos.sh` leaves it, or dyld refuses it.
+/// Signed ad hoc like `renuxcord-macos.sh` leaves it, or dyld refuses it.
 #[cfg(target_os = "macos")]
 fn swap(dest: &Path, bytes: &[u8]) -> Result<(), String> {
    swap_in(dest, bytes, |tmp| {
@@ -461,15 +461,15 @@ fn swap(dest: &Path, bytes: &[u8]) -> Result<(), String> {
 mod tests {
    #[test]
    fn reads_values_from_generated_launchers() {
-      let linux = "#!/bin/sh\nhome='/home/a/.local/share/sunbird'\nsite='https://assets.sunbird.tools'\n\
-                   fetch() { curl; }\ndiscord='/home/a/Apps/it'\\''s Discord.AppImage'\npids= sunbird=\n";
+      let linux = "#!/bin/sh\nhome='/home/a/.local/share/renuxcord-rust'\nsite='https://renuxchan.github.io/Renuxcord-RUST'\n\
+                   fetch() { curl; }\ndiscord='/home/a/Apps/it'\\''s Discord.AppImage'\npids= renuxcord=\n";
       assert_eq!(
          super::script_value(linux, "discord").as_deref(),
          Some("/home/a/Apps/it's Discord.AppImage")
       );
       assert_eq!(
          super::script_value(linux, "site").as_deref(),
-         Some("https://assets.sunbird.tools")
+         Some("https://renuxchan.github.io/Renuxcord-RUST")
       );
       let macos = "#!/bin/sh\nhome='/Users/a/Library/Application \
                    Support/Renuxcord RUST'\ndiscord='/Applications/Discord \

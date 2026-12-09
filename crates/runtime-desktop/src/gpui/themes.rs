@@ -57,11 +57,11 @@ static NOTICE: Mutex<Option<Notice>> = Mutex::new(None);
 fn report(result: Result<String, String>) {
    let notice = match result {
       Ok(done) => {
-         log::info!("sunbird themes: {done}");
+         log::info!("renuxcord themes: {done}");
          Notice::Done(done)
       },
       Err(err) => {
-         log::warn!("sunbird themes: {err}");
+         log::warn!("renuxcord themes: {err}");
          phoenix_ui_desktop::toast(&err);
          Notice::Failed(err)
       },
@@ -197,19 +197,19 @@ fn toolbar(b: &Builder, supported: bool) -> RawDiv {
    let mut actions = b.h_row(6.0, false);
    for (id, label, variant, action) in [
       (
-         "sunbird-theme-import-file",
+         "renuxcord-theme-import-file",
          "+ File",
          BtnVariant::Primary,
          Action::ImportThemeFile,
       ),
       (
-         "sunbird-theme-import-url",
+         "renuxcord-theme-import-url",
          "+ URL",
          BtnVariant::Secondary,
          Action::ImportThemeUrl,
       ),
       (
-         "sunbird-theme-folder",
+         "renuxcord-theme-folder",
          "Open Folder",
          BtnVariant::Secondary,
          Action::OpenThemesFolder,
@@ -263,7 +263,7 @@ fn card(b: &Builder, theme: ThemeFile, active: Option<&str>, supported: bool) ->
    let mut controls = b.h_row(8.0, false);
    controls = b.push_button(
       controls,
-      &format!("sunbird-theme-delete-{}", theme.file),
+      &format!("renuxcord-theme-delete-{}", theme.file),
       "Delete",
       BtnVariant::Critical,
       BtnSize::Small,
@@ -273,7 +273,7 @@ fn card(b: &Builder, theme: ThemeFile, active: Option<&str>, supported: bool) ->
       controls = b.push_div(
          controls,
          b.switch_row(
-            &format!("sunbird-theme-{}", theme.file),
+            &format!("renuxcord-theme-{}", theme.file),
             "",
             None,
             active == Some(theme.file.as_str()),

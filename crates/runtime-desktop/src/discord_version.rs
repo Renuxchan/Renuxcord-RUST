@@ -1,6 +1,6 @@
 //! Warns when Discord is not a build `web/discord.json` lists for this OS
 //! (`discord_pins`), older or newer, since the locators were checked on
-//! those builds. Where Sunbird can download the pinned build, the offer to
+//! those builds. Where Renuxcord RUST can download the pinned build, the offer to
 //! (`discord_prompt`) takes the warning's place.
 
 use std::{
@@ -54,7 +54,7 @@ pub fn check() {
    let Some(supported) = pins.tested().first().map(|&version| version.to_owned()) else {
       return;
    };
-   // Sunbird can put the tested build in place of this one, older or newer.
+   // Renuxcord RUST can put the tested build in place of this one, older or newer.
    #[cfg(any(windows, target_os = "linux"))]
    let installable = pins.pin.filter(|_| crate::discord_update::can_download());
    #[cfg(not(any(windows, target_os = "linux")))]
@@ -144,7 +144,7 @@ fn wording(
 }
 
 /// Switch to Prerelease when it is tested with this build, Install where
-/// Sunbird can put the tested build in place, and Don't show again.
+/// Renuxcord RUST can put the tested build in place, and Don't show again.
 fn actions(
    prerelease: bool,
    installable: Option<&discord_pins::Pin>,
@@ -171,7 +171,7 @@ fn actions(
    actions
 }
 
-/// In Sunbird's home, the tested build whose banner was dismissed for good.
+/// In Renuxcord RUST's home, the tested build whose banner was dismissed for good.
 const DISMISSED: &str = "discord-build-notice.dismissed";
 
 fn dismissed(supported: &str) -> bool {
@@ -294,7 +294,7 @@ pub fn installed() -> Option<String> {
    }
    let bundle: Bundle = serde_json::from_slice(&output.stdout).ok()?;
    // Package 2.0.2 and later carry the whole version in the build number
-   // (2.0.100825 in both), as `sunbird-macos.sh` reads it too.
+   // (2.0.100825 in both), as `renuxcord-macos.sh` reads it too.
    Some(if bundle.build.contains('.') {
       bundle.build
    } else {

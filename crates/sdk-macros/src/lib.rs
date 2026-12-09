@@ -1,16 +1,16 @@
-//! `#[sunbird_sdk::plugin(..)]` on a plugin's `impl Plugin` sets up the crate:
+//! `#[renuxcord_sdk::plugin(..)]` on a plugin's `impl Plugin` sets up the crate:
 //!
-//! - its world, `sunbird:plugin/base` plus one `with-*` world per grant, so the
+//! - its world, `renuxcord:plugin/base` plus one `with-*` world per grant, so the
 //!   component imports exactly the interfaces its grants allow, and an export
 //!   for each handler the `impl` implements
 //! - the bindings for that world, through `wit_bindgen::generate!`
-//! - the `sunbird:manifest` custom section the host reads its metadata from
+//! - the `renuxcord:manifest` custom section the host reads its metadata from
 //! - the `Plugin` trait the `impl` fills in
 //!
 //! ```ignore
 //! struct ClearUrls;
 //!
-//! #[sunbird_sdk::plugin(
+//! #[renuxcord_sdk::plugin(
 //!    tags: Hook,
 //!    grants: [rewrite, messages],
 //!    description: "Removes tracking parameters from links",
@@ -86,7 +86,7 @@ impl Grant {
    }
 }
 
-/// The `sunbird:manifest` section's JSON.
+/// The `renuxcord:manifest` section's JSON.
 #[derive(Default, Serialize)]
 #[serde(rename_all = "kebab-case")]
 struct Manifest {
@@ -107,7 +107,7 @@ struct Manifest {
    #[serde(skip_serializing_if = "std::ops::Not::not")]
    unlisted:    bool,
    #[serde(skip_serializing_if = "Option::is_none")]
-   min_sunbird: Option<String>,
+   min_renuxcord: Option<String>,
 }
 
 struct Plugin {
@@ -151,7 +151,7 @@ impl Parse for Plugin {
                };
                manifest.platform = Some(values.iter().map(LitStr::value).collect());
             },
-            "min_sunbird" => manifest.min_sunbird = Some(input.parse::<LitStr>()?.value()),
+            "min_renuxcord" => manifest.min_renuxcord = Some(input.parse::<LitStr>()?.value()),
             "warning" => manifest.warning = Some(input.parse::<LitStr>()?.value()),
             "enabled" => manifest.enabled = Some(input.parse::<LitBool>()?.value),
             "unlisted" => manifest.unlisted = input.parse::<LitBool>()?.value,
@@ -161,7 +161,7 @@ impl Parse for Plugin {
                return Err(syn::Error::new(
                   key.span(),
                   "expected tags, settings, grants, description, version, author, enabled, \
-                   platform, warning, unlisted or min_sunbird",
+                   platform, warning, unlisted or min_renuxcord",
                ));
             },
          }
@@ -240,8 +240,8 @@ fn expand(plugin: Plugin, implemented: &[String]) -> syn::Result<proc_macro2::To
    let write = has(|grant| matches!(grant, Grant::DiscordWrite));
    let messages = has(|grant| matches!(grant, Grant::Messages));
 
-   let handlers = quote!(exports::sunbird::plugin);
-   let imports = quote!(sunbird::plugin);
+   let handlers = quote!(exports::renuxcord::plugin);
+   let imports = quote!(renuxcord::plugin);
    let (setting_changed, on_change, define) = plugin.settings.as_ref().map_or_else(
       || {
          (
@@ -285,7 +285,7 @@ fn expand(plugin: Plugin, implemented: &[String]) -> syn::Result<proc_macro2::To
             async fn setting_pressed(_key: String) {}
          },
          forward: quote! {
-            impl #handlers::settings_handler::Guest for SunbirdExports {
+            impl #handlers::settings_handler::Guest for RenuxcordExports {
                #on_change
 
                async fn on_press(key: String) {
@@ -339,7 +339,7 @@ fn expand(plugin: Plugin, implemented: &[String]) -> syn::Result<proc_macro2::To
             }
          },
          forward: quote! {
-            impl #handlers::ui_handler::Guest for SunbirdExports {
+            impl #handlers::ui_handler::Guest for RenuxcordExports {
                async fn on_event(
                   tag: u32,
                   event: #handlers::ui_handler::Event,
@@ -417,7 +417,7 @@ fn expand(plugin: Plugin, implemented: &[String]) -> syn::Result<proc_macro2::To
             }
          },
          forward: quote! {
-            impl #handlers::menu_handler::Guest for SunbirdExports {
+            impl #handlers::menu_handler::Guest for RenuxcordExports {
                fn menu_action_visible(
                   tag: u32,
                   target: #imports::ui::MenuTarget,
@@ -461,7 +461,7 @@ fn expand(plugin: Plugin, implemented: &[String]) -> syn::Result<proc_macro2::To
             async fn gif_action(_tag: Tag, _gif: #imports::ui::PickedGif) {}
          },
          forward: quote! {
-            impl #handlers::gif_handler::Guest for SunbirdExports {
+            impl #handlers::gif_handler::Guest for RenuxcordExports {
                async fn on_gif_action(tag: u32, gif: #imports::ui::PickedGif) {
                   let Ok(tag) = Tag::try_from(tag) else {
                      return;
@@ -485,7 +485,7 @@ fn expand(plugin: Plugin, implemented: &[String]) -> syn::Result<proc_macro2::To
             }
          },
          forward: quote! {
-            impl #handlers::commands_handler::Guest for SunbirdExports {
+            impl #handlers::commands_handler::Guest for RenuxcordExports {
                async fn run(
                   tag: u32,
                   args: String,
@@ -516,7 +516,7 @@ fn expand(plugin: Plugin, implemented: &[String]) -> syn::Result<proc_macro2::To
             }
          },
          forward: quote! {
-            impl #handlers::arguments_handler::Guest for SunbirdExports {
+            impl #handlers::arguments_handler::Guest for RenuxcordExports {
                async fn run(
                   tag: u32,
                   arguments: Vec<#imports::commands::Argument>,
@@ -549,7 +549,7 @@ fn expand(plugin: Plugin, implemented: &[String]) -> syn::Result<proc_macro2::To
             }
          },
          forward: quote! {
-            impl #handlers::suggestions_handler::Guest for SunbirdExports {
+            impl #handlers::suggestions_handler::Guest for RenuxcordExports {
                async fn suggest(
                   tag: u32,
                   parameter: String,
@@ -573,7 +573,7 @@ fn expand(plugin: Plugin, implemented: &[String]) -> syn::Result<proc_macro2::To
             async fn gateway_event(_tag: Tag, _payload: &#imports::gateway::Payload) {}
          },
          forward: quote! {
-            impl #handlers::gateway_handler::Guest for SunbirdExports {
+            impl #handlers::gateway_handler::Guest for RenuxcordExports {
                async fn on_event(tag: u32, payload: &#imports::gateway::Payload) {
                   let Ok(tag) = Tag::try_from(tag) else {
                      return;
@@ -596,7 +596,7 @@ fn expand(plugin: Plugin, implemented: &[String]) -> syn::Result<proc_macro2::To
             }
          },
          forward: quote! {
-            impl #handlers::rewrite_handler::Guest for SunbirdExports {
+            impl #handlers::rewrite_handler::Guest for RenuxcordExports {
                fn on_event(
                   tag: u32,
                   payload: &#imports::gateway::Payload,
@@ -623,7 +623,7 @@ fn expand(plugin: Plugin, implemented: &[String]) -> syn::Result<proc_macro2::To
             }
          },
          forward: quote! {
-            impl #handlers::discord_handler::Guest for SunbirdExports {
+            impl #handlers::discord_handler::Guest for RenuxcordExports {
                async fn on_response(
                   tag: u32,
                   request: #imports::discord::Request,
@@ -661,7 +661,7 @@ fn expand(plugin: Plugin, implemented: &[String]) -> syn::Result<proc_macro2::To
             }
          },
          forward: quote! {
-            impl #handlers::discord_write_handler::Guest for SunbirdExports {
+            impl #handlers::discord_write_handler::Guest for RenuxcordExports {
                fn on_request(
                   tag: u32,
                   request: #imports::discord::Request,
@@ -715,7 +715,7 @@ fn expand(plugin: Plugin, implemented: &[String]) -> syn::Result<proc_macro2::To
             }
          },
          forward: quote! {
-            impl #handlers::messages_handler::Guest for SunbirdExports {
+            impl #handlers::messages_handler::Guest for RenuxcordExports {
                fn on_send(
                   tag: u32,
                   text: String,
@@ -791,16 +791,16 @@ fn expand(plugin: Plugin, implemented: &[String]) -> syn::Result<proc_macro2::To
    let includes = plugin
       .grants
       .iter()
-      .map(|grant| format!("include sunbird:plugin/{}@0.1.0;", grant.world()))
+      .map(|grant| format!("include renuxcord:plugin/{}@0.1.0;", grant.world()))
       .chain(
          used
             .iter()
-            .map(|handler| format!("export sunbird:plugin/{}@0.1.0;", handler.export)),
+            .map(|handler| format!("export renuxcord:plugin/{}@0.1.0;", handler.export)),
       )
       .collect::<Vec<_>>()
       .join(" ");
    let world = format!(
-      "package sunbird:guest;\nworld plugin {{ include sunbird:plugin/base@0.1.0; {includes} }}"
+      "package renuxcord:guest;\nworld plugin {{ include renuxcord:plugin/base@0.1.0; {includes} }}"
    );
    let wit = concat!(env!("CARGO_MANIFEST_DIR"), "/../../wit");
 
@@ -840,8 +840,8 @@ fn expand(plugin: Plugin, implemented: &[String]) -> syn::Result<proc_macro2::To
    let json_traits = json::traits();
    let named_endpoints = discord.then(|| {
       quote! {
-         impl From<::sunbird_sdk::Api> for sunbird::plugin::discord::Endpoint {
-            fn from(api: ::sunbird_sdk::Api) -> Self {
+         impl From<::renuxcord_sdk::Api> for renuxcord::plugin::discord::Endpoint {
+            fn from(api: ::renuxcord_sdk::Api) -> Self {
                Self::Named(api.name().to_owned())
             }
          }
@@ -849,19 +849,19 @@ fn expand(plugin: Plugin, implemented: &[String]) -> syn::Result<proc_macro2::To
    });
 
    Ok(quote! {
-      ::sunbird_sdk::wit_bindgen::generate!({
-         runtime_path: "::sunbird_sdk::wit_bindgen::rt",
+      ::renuxcord_sdk::wit_bindgen::generate!({
+         runtime_path: "::renuxcord_sdk::wit_bindgen::rt",
          inline: #world,
          path: #wit,
-         world: "sunbird:guest/plugin",
+         world: "renuxcord:guest/plugin",
          generate_all,
       });
 
       // Smallest allocator measured that stays flat on a fragmented heap
       // (lol_alloc's free list ran 2.4x slower per hook after churn).
       #[global_allocator]
-      static SUNBIRD_ALLOCATOR: ::sunbird_sdk::talc::wasm::WasmDynamicTalc =
-         ::sunbird_sdk::talc::wasm::new_wasm_dynamic_allocator();
+      static RENUXCORD_ALLOCATOR: ::renuxcord_sdk::talc::wasm::WasmDynamicTalc =
+         ::renuxcord_sdk::talc::wasm::new_wasm_dynamic_allocator();
 
       // Lets `init` pass host errors up with `?`. The derived `Debug` would
       // add about 10 KB of formatting code to the plugin.
@@ -877,11 +877,11 @@ fn expand(plugin: Plugin, implemented: &[String]) -> syn::Result<proc_macro2::To
       #json_traits
       #named_endpoints
 
-      #[unsafe(link_section = "sunbird:manifest")]
+      #[unsafe(link_section = "renuxcord:manifest")]
       #[used]
-      static SUNBIRD_MANIFEST: [u8; #length] = *#bytes;
+      static RENUXCORD_MANIFEST: [u8; #length] = *#bytes;
 
-      /// What handlers get as `tag`, a `#[derive(sunbird_sdk::Tag)]` enum when
+      /// What handlers get as `tag`, a `#[derive(renuxcord_sdk::Tag)]` enum when
       /// the plugin passes `tags`. A tag outside it gets the handler's
       /// do-nothing answer.
       type Tag = #tags;
@@ -899,14 +899,14 @@ fn expand(plugin: Plugin, implemented: &[String]) -> syn::Result<proc_macro2::To
          #(#items)*
       }
 
-      struct SunbirdExports;
+      struct RenuxcordExports;
 
-      impl #handlers::lifecycle::Guest for SunbirdExports {
+      impl #handlers::lifecycle::Guest for RenuxcordExports {
          async fn init() -> Result<(), String> {
             // `plugin-pack --dev` sets the cfg. Release builds abort on panic before any hook runs.
             #[allow(unexpected_cfgs)]
             {
-               #[cfg(sunbird_dev)]
+               #[cfg(renuxcord_dev)]
                ::std::panic::set_hook(Box::new(|info| {
                   #imports::log::write(#imports::log::Level::Error, &info.to_string());
                }));
@@ -925,7 +925,7 @@ fn expand(plugin: Plugin, implemented: &[String]) -> syn::Result<proc_macro2::To
 
       #(#forwards)*
 
-      export!(SunbirdExports);
+      export!(RenuxcordExports);
    })
 }
 

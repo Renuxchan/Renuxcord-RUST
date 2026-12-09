@@ -61,7 +61,7 @@ pub(super) fn render_tab(
    let mut actions = b.h_row(6.0, false);
    actions = b.push_button(
       actions,
-      "sunbird-catalog-add-repo",
+      "renuxcord-catalog-add-repo",
       "+ Repository",
       BtnVariant::Secondary,
       BtnSize::Small,
@@ -69,7 +69,7 @@ pub(super) fn render_tab(
    );
    actions = b.push_button(
       actions,
-      "sunbird-catalog-refresh",
+      "renuxcord-catalog-refresh",
       "Refresh",
       BtnVariant::Secondary,
       BtnSize::Small,
@@ -135,7 +135,7 @@ fn official_items(b: &Builder, root: RawDiv) -> (RawDiv, Vec<Listed>) {
             message,
             b.text_block(
                "Fetching catalog...",
-               "Loading official plugins from assets.sunbird.tools.",
+               "Loading official plugins from renuxchan.github.io/Renuxcord-RUST.",
             ),
          );
          (b.push_div(root, message), Vec::new())
@@ -145,7 +145,7 @@ fn official_items(b: &Builder, root: RawDiv) -> (RawDiv, Vec<Listed>) {
          message = b.push_div(
             message,
             b.action_row(
-               "sunbird-catalog-retry",
+               "renuxcord-catalog-retry",
                "Could not reach catalog",
                &err,
                "Retry",
@@ -206,7 +206,7 @@ fn repositories(b: &Builder, added: &[Repo]) -> RawDiv {
       row = b.push_div(row, text);
       row = b.push_button(
          row,
-         &format!("sunbird-repo-remove-{index}"),
+         &format!("renuxcord-repo-remove-{index}"),
          "Remove",
          BtnVariant::Critical,
          BtnSize::Small,
@@ -257,7 +257,7 @@ fn item_card(b: &Builder, item: &Listed, installed: bool) -> RawDiv {
    if item.platform.supported() {
       controls = b.push_button(
          controls,
-         &format!("sunbird-cat-{}", item.name),
+         &format!("renuxcord-cat-{}", item.name),
          if installed { "Reinstall" } else { "Install" },
          variant,
          BtnSize::Small,

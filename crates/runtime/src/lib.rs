@@ -327,9 +327,9 @@ pub struct Header {
    /// `// @enabled false`, for plugins that stay off until the user turns
    /// them on.
    pub default_off: bool,
-   /// `// @min-sunbird <version>`, the oldest loader the plugin runs on,
+   /// `// @min-renuxcord <version>`, the oldest loader the plugin runs on,
    /// compared to [`update::VERSION`] as a string.
-   pub min_sunbird: Option<String>,
+   pub min_renuxcord: Option<String>,
 }
 
 impl Header {
@@ -357,7 +357,7 @@ impl From<&str> for Header {
                header.platform = PluginPlatform::AnyOf(targets);
             },
             "enabled" => header.default_off = value == "false",
-            "min-sunbird" => header.min_sunbird = Some(value.to_owned()),
+            "min-renuxcord" => header.min_renuxcord = Some(value.to_owned()),
             _ => {},
          }
       }

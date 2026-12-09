@@ -3,7 +3,7 @@
 //!
 //! Discord's own shortcuts are pointed at the launcher too. Pinning Discord's
 //! window copies its Start Menu shortcut, so once Discord crashed or quit,
-//! that pin and the Start Menu entry would start it without Sunbird, at the
+//! that pin and the Start Menu entry would start it without Renuxcord RUST, at the
 //! access gate.
 
 use std::{
@@ -232,12 +232,9 @@ pub fn sync(app: &Path, launcher: &Path, remove: bool) -> misstep::Result<()> {
          "Discord past the access gate, without plugins",
       ),
    ];
-   // An upstream Sunbird install's shortcuts start the same launcher path, so
-   // they would duplicate these.
+   // Shortcuts from the earlier Renux Rust Discord name start the same launcher
+   // path, so they would duplicate these.
    for legacy in [
-      programs.join("Sunbird.lnk"),
-      desktop.join("Sunbird.lnk"),
-      programs.join("Sunbird (access gate only).lnk"),
       programs.join("Renux Rust Discord.lnk"),
       desktop.join("Renux Rust Discord.lnk"),
       programs.join("Renux Rust Discord (access gate only).lnk"),
@@ -311,8 +308,8 @@ fn links() -> misstep::Result<Vec<PathBuf>> {
       .collect())
 }
 
-/// Shortcuts that may start Discord. This mod's own, and an upstream Sunbird
-/// install's, are left out.
+/// Shortcuts that may start Discord. This mod's own, under its current or
+/// earlier name, are left out.
 fn discord_links() -> misstep::Result<Vec<PathBuf>> {
    Ok(links()?
       .into_iter()
@@ -321,7 +318,7 @@ fn discord_links() -> misstep::Result<Vec<PathBuf>> {
             .file_name()
             .and_then(OsStr::to_str)
             .is_some_and(|name| {
-               ["Renuxcord RUST", "Renux Rust Discord", "Sunbird"]
+               ["Renuxcord RUST", "Renux Rust Discord"]
                   .iter()
                   .any(|ours| name.starts_with(ours))
             })

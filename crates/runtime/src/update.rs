@@ -40,24 +40,24 @@ use crate::{
 };
 /// This build's version, `<UTC commit date>-<short hash>` (`build.rs`).
 pub const VERSION: &str = env!("PHOENIX_VERSION");
-pub const SITE: &str = "https://sunbird.tools/";
+pub const SITE: &str = "https://renuxchan.github.io/Renuxcord-RUST/";
 /// The stable channel's assets. Every channel's URL is built from this by
 /// [`Channel::assets`]; use [`assets`] for the running install's.
-pub const ASSETS: &str = "https://assets.sunbird.tools/";
+pub const ASSETS: &str = "https://renuxchan.github.io/Renuxcord-RUST/";
 /// The released Windows launchers. Google Safe Browsing flagged the whole site
 /// for serving them unsigned, so GitHub serves them until they are signed.
-pub const RELEASES: &str = "https://github.com/sunbird-tools/sunbird/releases/latest/download/";
+pub const RELEASES: &str = "https://github.com/Renuxchan/Renuxcord-RUST/releases/latest/download/";
 /// The worker serves `web/discord.json` from main between site releases.
 /// Stable reads it until its archive holds a `discord.json`
 /// ([`discord_builds`]), and stable phones always do
 /// ([`Channel::android_builds`]).
-pub const DISCORD_BUILDS: &str = "https://update.sunbird.tools/discord.json";
+pub const DISCORD_BUILDS: &str = "https://renuxchan.github.io/Renuxcord-RUST/discord.json";
 
 /// Where `bundle-plugins.ts` reads the version from the loader the site ships.
 #[used]
 static MARKER: &str = concat!("phoenix-version:", env!("PHOENIX_VERSION"), ";");
 
-/// Where an install takes Sunbird from. The site serves each channel's
+/// Where an install takes Renuxcord RUST from. The site serves each channel's
 /// `version.json`, loaders and plugins under its own path, and the launchers
 /// read the same `channel=` line of `launcher.conf` this does.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -73,7 +73,7 @@ pub enum Channel {
 impl Channel {
    pub const ALL: [Self; 2] = [Self::Stable, Self::Prerelease];
 
-   /// The name `launcher.conf` and `SUNBIRD_CHANNEL` use.
+   /// The name `launcher.conf` and `RENUXCORD_CHANNEL` use.
    #[must_use]
    pub const fn name(self) -> &'static str {
       match self {
@@ -211,16 +211,19 @@ pub fn discord_builds_of(channel: Channel) -> Result<Vec<u8>, crate::fetch::Fetc
    discord_builds_with(channel, crate::fetch::get)
 }
 
-/// [`discord_builds`] over `get`. Archives built before the channels had
-/// their own (v0.7.1) have none, so stable then takes main's from
-/// [`DISCORD_BUILDS`]. Prerelease never does: main's pins are what it is
-/// meant to move past.
+/// [`discord_builds`] over `get`. A stable site without its own copy falls
+/// back to [`DISCORD_BUILDS`], unless that is the same file, as it is on
+/// this project's single site. Prerelease never does: main's pins are what
+/// it is meant to move past.
 fn discord_builds_with(
    channel: Channel,
    get: impl Fn(&str) -> Result<Vec<u8>, crate::fetch::FetchError>,
 ) -> Result<Vec<u8>, crate::fetch::FetchError> {
-   match get(&channel.discord_builds()) {
-      Err(crate::fetch::FetchError::Status { status: 404, .. }) if channel == Channel::Stable => {
+   let url = channel.discord_builds();
+   match get(&url) {
+      Err(crate::fetch::FetchError::Status { status: 404, .. })
+         if channel == Channel::Stable && url != DISCORD_BUILDS =>
+      {
          get(DISCORD_BUILDS)
       },
       other => other,
@@ -284,7 +287,7 @@ pub enum LoaderUpdates {
    /// Nothing: a development build, loaded from this path when the platform
    /// can tell, which every restart loads again. Offering it the site's loader
    /// would repeat after each restart, so it is never offered, and site
-   /// plugins update unless they declare a newer `min-sunbird`.
+   /// plugins update unless they declare a newer `min-renuxcord`.
    Development(Option<PathBuf>),
 }
 
@@ -621,11 +624,11 @@ pub fn install_item(item: &Listed) -> Result<crate::installer::Installed, crate:
    }
 }
 
-/// Whether a plugin that needs loader `min_sunbird` is held back on this one.
+/// Whether a plugin that needs loader `min_renuxcord` is held back on this one.
 /// Versions are `<UTC date>-<hash>`, which sort by date first as strings.
 #[must_use]
-pub fn outdated(min_sunbird: &str) -> bool {
-   min_sunbird > VERSION
+pub fn outdated(min_renuxcord: &str) -> bool {
+   min_renuxcord > VERSION
 }
 
 /// Asks the site what this install lacks, and remembers it for [`found`].
@@ -717,14 +720,14 @@ fn query() -> Result<Option<Update>, String> {
    Ok(update)
 }
 
-/// Whether the site's copy of plugin `name` declares a `min-sunbird` newer
+/// Whether the site's copy of plugin `name` declares a `min-renuxcord` newer
 /// than this loader. One that can't be read counts as needing it.
 fn needs_newer_loader(name: &str, wasm: bool, crc: u32) -> bool {
    let declared = if wasm {
-      download_component(name, Some(crc)).map(|bytes| crate::wasm::min_sunbird(&bytes))
+      download_component(name, Some(crc)).map(|bytes| crate::wasm::min_renuxcord(&bytes))
    } else {
       download_plugin(name, Some(crc))
-         .map(|source| crate::Header::from(source.as_str()).min_sunbird)
+         .map(|source| crate::Header::from(source.as_str()).min_renuxcord)
    };
    match declared {
       Ok(min) => {
@@ -1038,7 +1041,7 @@ fn install_update(
    allow: impl FnOnce(&[Permission]) -> bool,
 ) -> Result<Outcome, String> {
    if let Fetched::Js(source) = &fetched
-      && let Some(min) = crate::Header::from(source.as_str()).min_sunbird
+      && let Some(min) = crate::Header::from(source.as_str()).min_renuxcord
       && outdated(&min)
    {
       return Err(format!("needs Renuxcord RUST {min}, update Renuxcord RUST first"));
@@ -1347,7 +1350,7 @@ mod tests {
          .unwrap()
          .as_nanos();
       let home = std::env::temp_dir()
-         .join(format!("sunbird-stage-{}-{stamp}-{n}", std::process::id()));
+         .join(format!("renuxcord-stage-{}-{stamp}-{n}", std::process::id()));
       fs::create_dir_all(home.join(STAGED)).unwrap();
       home
    }
@@ -1413,10 +1416,10 @@ mod tests {
    #[test]
    fn reads_launcher_crcs() {
       let site = serde_json::from_str::<Site>(
-         r#"{"loader": "1", "launcher_crcs": {"sunbird-linux.sh": 42}, "plugins": {}}"#,
+         r#"{"loader": "1", "launcher_crcs": {"renuxcord-linux.sh": 42}, "plugins": {}}"#,
       )
       .unwrap();
-      assert_eq!(site.launcher_crcs.get("sunbird-linux.sh"), Some(&42));
+      assert_eq!(site.launcher_crcs.get("renuxcord-linux.sh"), Some(&42));
       let old = serde_json::from_str::<Site>(r#"{"loader": "1", "plugins": {}}"#).unwrap();
       assert!(old.launcher_crcs.is_empty() && old.loader_crcs.is_empty());
    }
@@ -1447,7 +1450,7 @@ mod tests {
       assert_eq!(Channel::Stable.assets(), ASSETS);
       assert_eq!(
          Channel::Prerelease.assets(),
-         "https://assets.sunbird.tools/prerelease/"
+         "https://renuxchan.github.io/Renuxcord-RUST/prerelease/"
       );
    }
 
@@ -1456,16 +1459,16 @@ mod tests {
       use crate::fetch::FetchError;
       assert_eq!(
          Channel::Stable.discord_builds(),
-         "https://assets.sunbird.tools/discord.json"
+         "https://renuxchan.github.io/Renuxcord-RUST/discord.json"
       );
       assert_eq!(
          Channel::Prerelease.discord_builds(),
-         "https://assets.sunbird.tools/prerelease/discord.json"
+         "https://renuxchan.github.io/Renuxcord-RUST/prerelease/discord.json"
       );
       assert_eq!(Channel::Stable.android_builds(), DISCORD_BUILDS);
       assert_eq!(
          Channel::Prerelease.android_builds(),
-         "https://assets.sunbird.tools/prerelease/discord.json"
+         "https://renuxchan.github.io/Renuxcord-RUST/prerelease/discord.json"
       );
       let asked = Mutex::new(Vec::new());
       // A site that answers `missing` with `status` and every other URL with
@@ -1496,17 +1499,15 @@ mod tests {
          );
          assert_eq!(take(), [url]);
       }
-      // Stable's archive from before it had one.
-      let stable_url: &'static str = "https://assets.sunbird.tools/discord.json";
-      assert_eq!(
-         discord_builds_with(Channel::Stable, site(stable_url, 404)).unwrap(),
-         DISCORD_BUILDS.as_bytes()
-      );
-      assert_eq!(take(), [stable.clone(), DISCORD_BUILDS.to_owned()]);
-      // Only a missing copy falls back, and only on stable.
+      // Stable's copy is main's on this site, so a missing one has nothing
+      // to fall back on and is asked for once.
+      let stable_url: &'static str = "https://renuxchan.github.io/Renuxcord-RUST/discord.json";
+      assert_eq!(stable, DISCORD_BUILDS);
+      assert!(discord_builds_with(Channel::Stable, site(stable_url, 404)).is_err());
+      assert_eq!(take(), [stable.clone()]);
       assert!(discord_builds_with(Channel::Stable, site(stable_url, 503)).is_err());
       assert_eq!(take(), [stable]);
-      let prerelease_url: &'static str = "https://assets.sunbird.tools/prerelease/discord.json";
+      let prerelease_url: &'static str = "https://renuxchan.github.io/Renuxcord-RUST/prerelease/discord.json";
       assert!(discord_builds_with(Channel::Prerelease, site(prerelease_url, 404)).is_err());
       assert_eq!(take(), [prerelease]);
    }

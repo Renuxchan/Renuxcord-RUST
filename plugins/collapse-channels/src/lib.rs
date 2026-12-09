@@ -1,7 +1,7 @@
 use std::cell::RefCell;
 
-use exports::sunbird::plugin::ui_handler::Event;
-use sunbird::plugin::{
+use exports::renuxcord::plugin::ui_handler::Event;
+use renuxcord::plugin::{
    log::{
       Level,
       write,
@@ -26,14 +26,14 @@ use sunbird::plugin::{
       mount,
    },
 };
-use sunbird_sdk::{
+use renuxcord_sdk::{
    Slot,
    Tweak,
 };
 
 const STORED: &str = "collapsed";
 
-#[derive(sunbird_sdk::Settings)]
+#[derive(renuxcord_sdk::Settings)]
 struct Options {
    #[setting(
       key = "button",
@@ -154,7 +154,7 @@ fn sync_shortcut(on: bool) {
 
 struct CollapseChannels;
 
-#[sunbird_sdk::plugin(
+#[renuxcord_sdk::plugin(
    platform: "desktop",
    settings: Options,
    grants: [],

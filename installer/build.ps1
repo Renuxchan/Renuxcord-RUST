@@ -1,4 +1,4 @@
-# Renuxcord RUST, a security-hardened fork of Sunbird for Discord Phoenix
+# Renuxcord RUST, the Renuxcord mod for Discord Phoenix
 # SPDX-License-Identifier: EUPL-1.2
 #
 # Builds the Windows installer with the C# compiler that ships with Windows (.NET Framework 4.x). The
@@ -89,6 +89,14 @@ try {
     $source = $source.Replace("RENUXCORD_RUST_VERSION_NUMBER", $number)
     $source = $source.Replace("RENUXCORD_RUST_VERSION", $version)
     $source = $source.Replace("RENUXCORD_RUST_REPO", $Repo)
+    # The Discord Phoenix build the installer offers: web/discord.json's Windows x64 pin.
+    $pin = (Get-Content (Join-Path $root "web\discord.json") -Raw | ConvertFrom-Json).distros.'windows-x86_64'
+    if (-not $pin -or -not $pin.url -or -not $pin.sha256 -or -not $pin.size) { throw "web/discord.json has no windows-x86_64 pin" }
+    if ($pin.url -notmatch '^https://[a-z0-9.-]+\.dl2\.discordapp\.net/') { throw "The Discord Phoenix pin isn't on Discord's servers: $($pin.url)" }
+    $source = $source.Replace("PHOENIX_VERSION", $pin.version)
+    $source = $source.Replace("PHOENIX_URL", $pin.url)
+    $source = $source.Replace("PHOENIX_SHA256", $pin.sha256)
+    $source = $source.Replace("PHOENIX_SIZE", [string][long]$pin.size)
     $sourcePath = Join-Path $work "RenuxcordRustInstaller.cs"
     [IO.File]::WriteAllText($sourcePath, $source)
 
@@ -96,7 +104,7 @@ try {
     New-Item -ItemType Directory -Force -Path (Split-Path -Parent $outPath) | Out-Null
 
     & $csc /nologo /target:winexe /optimize+ /platform:anycpu "/out:$outPath" "/win32icon:$iconPath" `
-        "/resource:$launcher,sunbird.exe" "/resource:$dll,phoenix.dll" "/resource:$iconPath,renuxcord-rust.ico" `
+        "/resource:$launcher,RenuxcordRUST.exe" "/resource:$dll,phoenix.dll" "/resource:$iconPath,renuxcord-rust.ico" `
         /r:System.dll /r:System.Core.dll /r:System.Drawing.dll /r:System.Windows.Forms.dll `
         $sourcePath
     if ($LASTEXITCODE -ne 0) { throw "csc failed" }

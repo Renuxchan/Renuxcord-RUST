@@ -29,7 +29,7 @@ use crate::{
    },
    wasm::{
       Guest,
-      bindings::sunbird::plugin::{
+      bindings::renuxcord::plugin::{
          commands::{
             self,
             Outcome,

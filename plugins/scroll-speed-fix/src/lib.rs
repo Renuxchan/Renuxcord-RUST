@@ -1,6 +1,6 @@
 use std::cell::RefCell;
 
-use sunbird::plugin::{
+use renuxcord::plugin::{
    log::{
       Level,
       write,
@@ -10,7 +10,7 @@ use sunbird::plugin::{
       take,
    },
 };
-use sunbird_sdk::Tweak;
+use renuxcord_sdk::Tweak;
 
 thread_local! {
    static HELD: RefCell<Option<Held>> = const { RefCell::new(None) };
@@ -18,7 +18,7 @@ thread_local! {
 
 struct ScrollSpeedFix;
 
-#[sunbird_sdk::plugin(
+#[renuxcord_sdk::plugin(
    platform: "linux",
    grants: [],
    description: "Fixes slow mouse wheel scrolling in messages and DMs when Discord is zoomed in \

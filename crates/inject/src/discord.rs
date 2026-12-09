@@ -1,18 +1,61 @@
-//! Installs the Discord build that Sunbird's Updater tab downloaded and
-//! unpacked into `%LOCALAPPDATA%\Sunbird\discord\<version>` (or `manual` for
+//! Installs the Discord build that Renuxcord RUST's Updater tab downloaded and
+//! unpacked into `%LOCALAPPDATA%\RenuxcordRUST\discord\<version>` (or `manual` for
 //! an explicit developer manifest install)
 //! (`crates/runtime-desktop/src/discord_update.rs`), while Discord is closed.
 //! Normal pinned updates never downgrade a newer Discord; an explicit `manual`
 //! install swaps in regardless of version or channel.
 
 use std::{
-   fs,
-   io,
+   fs::{
+      self,
+      File,
+   },
+   io::{
+      self,
+      BufReader,
+   },
    path::{
+      Component,
       Path,
       PathBuf,
    },
 };
+
+/// Unpacks the `files/` of a Discord Phoenix package, a brotli-compressed tar,
+/// into `to`, the way the runtime's Discord updater does. Entries that would
+/// land outside `to` are skipped.
+pub fn unpack(package: &Path, to: &Path) -> io::Result<()> {
+   let file = BufReader::new(File::open(package)?);
+   let mut archive = tar::Archive::new(brotli_decompressor::Decompressor::new(file, 1 << 16));
+   let mut unpacked = 0usize;
+   for entry in archive.entries()? {
+      let mut entry = entry?;
+      if !entry.header().entry_type().is_file() {
+         continue;
+      }
+      let path = entry.path()?.into_owned();
+      let Ok(rel) = path.strip_prefix("files") else {
+         continue;
+      };
+      if rel.as_os_str().is_empty()
+         || !rel
+            .components()
+            .all(|part| matches!(part, Component::Normal(_)))
+      {
+         continue;
+      }
+      let dest = to.join(rel);
+      if let Some(parent) = dest.parent() {
+         fs::create_dir_all(parent)?;
+      }
+      entry.unpack(&dest)?;
+      unpacked += 1;
+   }
+   if unpacked == 0 {
+      return Err(io::Error::other("the package holds no files/"));
+   }
+   Ok(())
+}
 
 /// Phoenix's executable names before `discord-packaging.json` named it.
 /// Package 2.0.2 renamed build 2498's `Discord.exe` to
@@ -181,7 +224,7 @@ fn swap(staged: &Path, app: &Path) -> misstep::Result<()> {
       }
       let old = if dest.is_file() {
          let mut old = dest.clone().into_os_string();
-         old.push(".sunbird-old");
+         old.push(".renuxcord-old");
          let old = PathBuf::from(old);
          let _ = fs::remove_file(&old);
          fs::rename(&dest, &old)?;
@@ -262,7 +305,7 @@ mod tests {
 
    #[test]
    fn finds_phoenix_installs_only() {
-      let local = std::env::temp_dir().join(format!("sunbird-installs-{}", std::process::id()));
+      let local = std::env::temp_dir().join(format!("renuxcord-installs-{}", std::process::id()));
       let official = local.join(r"DiscordPhoenix\app");
       let script = local.join(r"Programs\Discord Phoenix");
       let squirrel = local.join("Discord");
@@ -290,7 +333,7 @@ mod tests {
 
    #[test]
    fn swaps_in_a_staged_build() {
-      let root = std::env::temp_dir().join(format!("sunbird-swap-{}", std::process::id()));
+      let root = std::env::temp_dir().join(format!("renuxcord-swap-{}", std::process::id()));
       let (staged, app) = (root.join("staged"), root.join("app"));
       fs::create_dir_all(staged.join("modules")).unwrap();
       fs::create_dir_all(&app).unwrap();
@@ -306,13 +349,13 @@ mod tests {
          "added"
       );
       assert_eq!(fs::read_to_string(app.join("kept.txt")).unwrap(), "kept");
-      assert!(!app.join("Discord.exe.sunbird-old").exists());
+      assert!(!app.join("Discord.exe.renuxcord-old").exists());
       fs::remove_dir_all(root).unwrap();
    }
 
    #[test]
    fn replaces_a_renamed_client() {
-      let root = std::env::temp_dir().join(format!("sunbird-rename-{}", std::process::id()));
+      let root = std::env::temp_dir().join(format!("renuxcord-rename-{}", std::process::id()));
       let (home, app) = (root.join("home"), root.join("app"));
       let staged = home.join("discord").join("99.0.0.0");
       fs::create_dir_all(&staged).unwrap();
@@ -345,7 +388,7 @@ mod tests {
 
    #[test]
    fn manual_build_bypasses_downgrade_guard() {
-      let root = std::env::temp_dir().join(format!("sunbird-manual-{}", std::process::id()));
+      let root = std::env::temp_dir().join(format!("renuxcord-manual-{}", std::process::id()));
       let (home, app) = (root.join("home"), root.join("app"));
       let staged = home.join("discord").join(MANUAL);
       fs::create_dir_all(&staged).unwrap();

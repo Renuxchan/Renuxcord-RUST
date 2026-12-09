@@ -558,7 +558,7 @@ struct Splice {
 static BLAMED: Mutex<Vec<String>> = Mutex::new(Vec::new());
 
 /// Names the plugins whose nodes `ops` carries, by the `phoenix.<plugin>.<id>`
-/// accessibility ids Sunbird gives them, when Discord would reject the batch.
+/// accessibility ids Renuxcord RUST gives them, when Discord would reject the batch.
 /// The batch goes on as Discord sent it, so the screen keeps working without
 /// them. ponytail: the patch state still counts their nodes as shown, so later
 /// batches touching them may be rejected too; undo the splice if that bites.
@@ -580,7 +580,7 @@ fn blame(ops: &[Op], why: &str) {
    plugins.sort_unstable();
    plugins.dedup();
    let named = if plugins.is_empty() {
-      "a Sunbird patch".to_owned()
+      "a Renuxcord RUST patch".to_owned()
    } else {
       plugins.join(", ")
    };
@@ -590,7 +590,7 @@ fn blame(ops: &[Op], why: &str) {
       blamed.push(named.clone());
       drop(blamed);
       phoenix_runtime::toast(&format!(
-         "{named} broke this screen, so Sunbird left it out"
+         "{named} broke this screen, so Renuxcord RUST left it out"
       ));
    }
 }

@@ -3,11 +3,11 @@ use std::cell::{
    RefCell,
 };
 
-use exports::sunbird::plugin::{
+use exports::renuxcord::plugin::{
    discord_write_handler,
    messages_handler,
 };
-use sunbird::plugin::{
+use renuxcord::plugin::{
    discord::{
       Interceptor,
       Method,
@@ -25,9 +25,9 @@ use sunbird::plugin::{
    },
    types::Place,
 };
-use sunbird_sdk::Api;
+use renuxcord_sdk::Api;
 
-#[derive(sunbird_sdk::Settings)]
+#[derive(renuxcord_sdk::Settings)]
 struct Options {
    #[setting(
       key = "always",
@@ -78,7 +78,7 @@ impl Toggle {
 
 struct SilentMessageToggle;
 
-#[sunbird_sdk::plugin(settings: Options, grants: [discord_write, messages], description: "Sends messages without notifying anyone, always or when they start with a prefix", version: "1.1.0", author: "Lil Poop")]
+#[renuxcord_sdk::plugin(settings: Options, grants: [discord_write, messages], description: "Sends messages without notifying anyone, always or when they start with a prefix", version: "1.1.0", author: "Lil Poop")]
 impl Plugin for SilentMessageToggle {
    async fn init() -> Result<(), String> {
       let hook = intercept_requests(0, &Route {

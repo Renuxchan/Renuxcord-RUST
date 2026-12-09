@@ -44,7 +44,7 @@ pub fn changed() {
 /// thread or a theme lock.
 pub fn check_soon() {
    if let Err(err) = std::thread::Builder::new()
-      .name("sunbird-backdrop-check".to_owned())
+      .name("renuxcord-backdrop-check".to_owned())
       .spawn(check)
    {
       log::warn!("backdrop: {err}");

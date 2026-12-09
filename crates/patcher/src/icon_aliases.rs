@@ -1,4 +1,4 @@
-//! Older Sunbird icon names that Discord's redesigned drawable set dropped.
+//! Older Renuxcord RUST icon names that Discord's redesigned drawable set dropped.
 use std::{
    collections::{
       HashMap,

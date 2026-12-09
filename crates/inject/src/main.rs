@@ -1,4 +1,4 @@
-//! `sunbird.exe`, the Windows launcher, also `phoenix-inject [phoenix.dll] [--
+//! `RenuxcordRUST.exe`, the Windows launcher, also `phoenix-inject [phoenix.dll] [--
 //! discord args]`.
 //!
 //! `Discord.exe` resolves its imports from System32 only (`DependentLoadFlags`
@@ -10,16 +10,16 @@
 //!
 //! Renuxcord RUST never downloads code. Without a DLL argument, a launcher
 //! started from where it was built copies itself and the `phoenix.dll` built
-//! beside it into `%LOCALAPPDATA%\Sunbird` (the folder name the runtime looks
+//! beside it into `%LOCALAPPDATA%\RenuxcordRUST` (the folder name the runtime looks
 //! for) and adds Start Menu and Desktop shortcuts; later starts use those
 //! copies as they are. Updating means building again and running the new
 //! launcher once. Discord's own files stay untouched, so its updates never
 //! undo the mod. `--uninstall` removes both.
 //!
-//! `--channel <stable|prerelease>`, or `SUNBIRD_CHANNEL`, saves which channel
+//! `--channel <stable|prerelease>`, or `RENUXCORD_CHANNEL`, saves which channel
 //! the plugin catalog follows in `launcher.conf`.
 //!
-//! `--discord <dir>`, or `SUNBIRD_DISCORD`, starts the Discord Phoenix in
+//! `--discord <dir>`, or `RENUXCORD_DISCORD`, starts the Discord Phoenix in
 //! `dir` (an install folder holding `app`, or the folder holding the
 //! executable). Installing saves it in `discord.txt`, which later starts
 //! follow. Without one saved, the launcher looks for Phoenix installs under
@@ -36,6 +36,20 @@ mod version_info;
 #[cfg(windows)]
 fn main() {
    misstep::install_panic_hook();
+   // The installer unpacks the Discord Phoenix package it downloaded through
+   // this, and reports failures itself.
+   let mut args = std::env::args_os().skip(1);
+   if args.next().is_some_and(|arg| arg == "--unpack-discord") {
+      let (Some(package), Some(to)) = (args.next(), args.next()) else {
+         eprintln!("usage: --unpack-discord <package> <folder>");
+         std::process::exit(2);
+      };
+      if let Err(err) = discord::unpack(std::path::Path::new(&package), std::path::Path::new(&to)) {
+         eprintln!("unpacking {}: {err}", std::path::Path::new(&package).display());
+         std::process::exit(1);
+      }
+      return;
+   }
    if let Err(err) = windows::run() {
       windows::alert(&windows::describe(&err));
       std::process::exit(1);
@@ -359,12 +373,12 @@ mod windows {
    }
 
    /// Picks the plugin catalog's channel like `--channel`.
-   const CHANNEL_VAR: &str = "SUNBIRD_CHANNEL";
+   const CHANNEL_VAR: &str = "RENUXCORD_CHANNEL";
    /// Picks the Discord install like `--discord`. Discord inherits it, so
    /// every restart through the launcher starts the same install.
-   const DISCORD_VAR: &str = "SUNBIRD_DISCORD";
+   const DISCORD_VAR: &str = "RENUXCORD_DISCORD";
 
-   /// Where the launcher takes Sunbird from, as `crates/runtime/src/update.rs`
+   /// Where the launcher takes Renuxcord RUST from, as `crates/runtime/src/update.rs`
    /// names them in `launcher.conf`.
    #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
    enum Channel {
@@ -451,7 +465,7 @@ mod windows {
    }
 
    /// The folder holding Discord's executable: `--discord`'s, saved when this
-   /// run installs Sunbird, else `SUNBIRD_DISCORD`'s, else the saved one
+   /// run installs Renuxcord RUST, else `RENUXCORD_DISCORD`'s, else the saved one
    /// unless this run installs, else the only Phoenix install found or the
    /// one the user picks, which is saved. `None` when the user closed the
    /// picker.
@@ -632,7 +646,7 @@ mod windows {
          .map_or(Choice::Declined, Choice::Picked)
    }
 
-   /// The channel `SUNBIRD_CHANNEL` asks for. It is removed, so Discord and
+   /// The channel `RENUXCORD_CHANNEL` asks for. It is removed, so Discord and
    /// the launcher an in-app restart starts don't inherit it: that restart
    /// follows a channel switched in the settings since.
    fn take_channel_env() -> Option<String> {
@@ -659,17 +673,17 @@ mod windows {
       })
    }
 
-   /// `launcher.conf` in Sunbird's home, which its settings write
+   /// `launcher.conf` in Renuxcord RUST's home, which its settings write
    /// (`crates/runtime-desktop/src/config.rs`).
    fn conf_path(local: &Path) -> PathBuf {
       local
          .join("DiscordPhoenix")
-         .join("sunbird")
+         .join("renuxcord-rust")
          .join("launcher.conf")
    }
 
    /// The channel to update from: the one asked for, saved first so
-   /// Sunbird's settings and later starts follow it, or the saved one.
+   /// Renuxcord RUST's settings and later starts follow it, or the saved one.
    fn channel(local: &Path, asked: Option<Channel>) -> misstep::Result<Channel> {
       let path = conf_path(local);
       let conf = match fs::read_to_string(&path) {
@@ -718,7 +732,7 @@ mod windows {
          .filter(|dir| !dir.is_empty())
          .map(PathBuf::from)
          .context("Windows didn't say where your AppData folder is (LOCALAPPDATA is unset).")?;
-      let home = local.join("Sunbird");
+      let home = local.join("RenuxcordRUST");
       let channel_var = take_channel_env();
       let mut args = env::args_os().skip(1).peekable();
       if let Some(pid) = wait_pid(&mut args)? {
@@ -734,7 +748,7 @@ mod windows {
          }
          return Ok(());
       }
-      let installing = !same_file(&env::current_exe()?, &home.join("sunbird.exe"));
+      let installing = !same_file(&env::current_exe()?, &home.join("RenuxcordRUST.exe"));
       let Some(app) = discord_app(&local, &home, asked_app, installing) else {
          return Ok(());
       };
@@ -760,7 +774,7 @@ mod windows {
       let launcher = if explicit.is_some() {
          env::current_exe()?
       } else {
-         home.join("sunbird.exe")
+         home.join("RenuxcordRUST.exe")
       };
       let dll = if let Some(path) = &explicit {
          PathBuf::from(path)
@@ -774,19 +788,19 @@ mod windows {
       args.next_if(|arg| arg == "--");
       let args: Vec<OsString> = args.collect();
 
-      // A second Discord hands off to the running one and exits, so Sunbird
+      // A second Discord hands off to the running one and exits, so Renuxcord RUST
       // would never run in the Discord the user sees.
       let open = running(&exe);
       if !open.is_empty() {
          let dll_name = dll.file_name().unwrap_or_default();
-         let with_sunbird = open.iter().any(|&(_, pid)| has_module(pid, dll_name));
+         let with_renuxcord = open.iter().any(|&(_, pid)| has_module(pid, dll_name));
          let restart = if no_runtime {
             ask(
                "Discord is already running.\n\nRestart it without the Renuxcord RUST plugin runtime? A \
                 call you are in will end.",
             )
          } else {
-            !with_sunbird
+            !with_renuxcord
                && ask(
                   "Discord is already running without Renuxcord RUST.\n\nRestart it with Renuxcord RUST? A call \
                    you are in will end.",
@@ -808,7 +822,7 @@ mod windows {
          }
          if !restart {
             // Brings the running Discord forward, or leaves it as the user chose.
-            if with_sunbird {
+            if with_renuxcord {
                Command::new(&exe).args(&args).current_dir(&app).spawn()?;
             }
             return Ok(());
@@ -857,10 +871,10 @@ mod windows {
       // SAFETY: the launcher is single-threaded. Discord and its restart helper
       // inherit these settings with the rest of the environment.
       unsafe {
-         env::set_var("SUNBIRD_RESTART_EXE", launcher);
-         env::set_var("SUNBIRD_RESTART_ARGS", OsString::from_wide(&restart_args));
+         env::set_var("RENUXCORD_RESTART_EXE", launcher);
+         env::set_var("RENUXCORD_RESTART_ARGS", OsString::from_wide(&restart_args));
          if no_runtime {
-            env::set_var("SUNBIRD_GATE_ONLY", "1");
+            env::set_var("RENUXCORD_GATE_ONLY", "1");
          }
       }
    }
@@ -977,10 +991,10 @@ mod windows {
    ) -> misstep::Result<PathBuf> {
       channel(local, asked)?;
       fs::create_dir_all(home)?;
-      let launcher = home.join("sunbird.exe");
+      let launcher = home.join("RenuxcordRUST.exe");
       let dll = home.join("phoenix.dll");
       // What an earlier install moved aside, once those copies were released.
-      let _ = fs::remove_file(home.join("sunbird.exe.old"));
+      let _ = fs::remove_file(home.join("RenuxcordRUST.exe.old"));
       let _ = fs::remove_file(home.join("phoenix.dll.old"));
       let me = env::current_exe()?;
       if !same_file(&me, &launcher) {
@@ -999,7 +1013,7 @@ mod windows {
          copy_over(&built, &dll).with_context(|| {
             format!("Renuxcord RUST couldn't install phoenix.dll into {}.", home.display())
          })?;
-         // An upstream Sunbird install may have left its own loader version.
+         // An older install may have left a loader version file, which nothing reads now.
          let _ = fs::remove_file(home.join("version.txt"));
          // Missing shortcuts never stop Discord from starting, and a shortcut
          // the user deleted stays deleted until they run the installer again.
@@ -1116,14 +1130,14 @@ mod windows {
          .and_then(crate::discord::app_in)
          .or_else(|| saved_app(home))
          .unwrap_or_else(|| default_app(local));
-      let _ = crate::shortcuts::sync(&app, &home.join("sunbird.exe"), true);
+      let _ = crate::shortcuts::sync(&app, &home.join("RenuxcordRUST.exe"), true);
       // SAFETY: the strings are NUL-terminated and outlive the calls. A value
       // or key that isn't there is not an error worth reporting.
       unsafe {
          RegDeleteKeyValueW(
             HKEY_CURRENT_USER,
             wide(r"Software\Microsoft\Windows\CurrentVersion\Run").as_ptr(),
-            wide("Sunbird").as_ptr(),
+            wide("Renuxcord RUST").as_ptr(),
          );
          RegDeleteKeyW(HKEY_CURRENT_USER, wide(UNINSTALL_KEY).as_ptr());
       }
@@ -1180,16 +1194,16 @@ mod windows {
 
       #[test]
       fn replaces_a_file_through_old() {
-         let dir = std::env::temp_dir().join(format!("sunbird-replace-{}", std::process::id()));
+         let dir = std::env::temp_dir().join(format!("renuxcord-replace-{}", std::process::id()));
          let _ = std::fs::remove_dir_all(&dir);
          std::fs::create_dir_all(&dir).unwrap();
-         let dest = dir.join("sunbird.exe");
-         let fresh = dir.join("sunbird.exe.1.new");
+         let dest = dir.join("RenuxcordRUST.exe");
+         let fresh = dir.join("RenuxcordRUST.exe.1.new");
          std::fs::write(&dest, "old").unwrap();
          std::fs::write(&fresh, "new").unwrap();
          super::replace(&dest, &fresh).unwrap();
          assert_eq!(std::fs::read_to_string(&dest).unwrap(), "new");
-         assert!(!fresh.exists() && !dir.join("sunbird.exe.old").exists());
+         assert!(!fresh.exists() && !dir.join("RenuxcordRUST.exe.old").exists());
          // Without a fresh file it fails, and the current one goes back.
          assert!(super::replace(&dest, &fresh).is_err());
          assert_eq!(std::fs::read_to_string(&dest).unwrap(), "new");

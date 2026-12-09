@@ -1,4 +1,4 @@
-//! Disk storage for Sunbird's `themes/` folder and `themes.json` config.
+//! Disk storage for Renuxcord RUST's `themes/` folder and `themes.json` config.
 
 use std::{
    fs,
@@ -19,7 +19,7 @@ use crate::{
    spec::ThemeSpec,
 };
 
-/// Persisted theme configuration in `<sunbird-home>/themes.json`.
+/// Persisted theme configuration in `<renuxcord-home>/themes.json`.
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct ThemeConfig {
    #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -243,7 +243,7 @@ mod tests {
       let css = r"
          /**
           * @name Catppuccin Dual
-          * @author Sunbird
+          * @author Renuxcord RUST
           * @version 1.0.0
           * @description Adaptive dark and light palette
           */
@@ -266,7 +266,7 @@ mod tests {
 
       let spec = ThemeSpec::parse_css(css);
       assert_eq!(spec.meta.name, "Catppuccin Dual");
-      assert_eq!(spec.meta.author.as_deref(), Some("Sunbird"));
+      assert_eq!(spec.meta.author.as_deref(), Some("Renuxcord RUST"));
       assert_eq!(spec.meta.version.as_deref(), Some("1.0.0"));
       assert_eq!(spec.radius_scale, Some(1.25));
 

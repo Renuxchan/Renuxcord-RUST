@@ -1,33 +1,33 @@
 #!/bin/sh
 # Installs or updates Discord Phoenix in a per-user folder (on macOS, its app
-# in ~/Applications) and installs Sunbird for it. Lists the build Sunbird
+# in ~/Applications) and installs Renuxcord RUST for it. Lists the build Renuxcord RUST
 # recommends (web/discord.json's `distros`) first, then the latest build on
 # each of Discord's channels. Running it again replaces the build it installed.
 #
-#   curl -fsSL https://assets.sunbird.tools/plugins/install-discord.sh | sh
-#   curl -fsSL https://assets.sunbird.tools/plugins/install-discord.sh | sh -s -- [--no-sunbird] [dir]
-#   curl -fsSL https://assets.sunbird.tools/plugins/install-discord.sh | sh -s -- --uninstall [dir]
-#   curl -fsSL https://assets.sunbird.tools/plugins/install-discord.sh | sh -s -- --channel prerelease
+#   curl -fsSL https://renuxchan.github.io/Renuxcord-RUST/plugins/install-discord.sh | sh
+#   curl -fsSL https://renuxchan.github.io/Renuxcord-RUST/plugins/install-discord.sh | sh -s -- [--no-renuxcord] [dir]
+#   curl -fsSL https://renuxchan.github.io/Renuxcord-RUST/plugins/install-discord.sh | sh -s -- --uninstall [dir]
+#   curl -fsSL https://renuxchan.github.io/Renuxcord-RUST/plugins/install-discord.sh | sh -s -- --channel prerelease
 #
-# --uninstall removes the folder and Sunbird, and keeps Discord's data and
+# --uninstall removes the folder and Renuxcord RUST, and keeps Discord's data and
 # login.
 #
-# --channel stable|prerelease (or SUNBIRD_CHANNEL) recommends the build that
-# Sunbird channel is tested with and installs Sunbird on it. Without one, an
+# --channel stable|prerelease (or RENUXCORD_CHANNEL) recommends the build that
+# Renuxcord RUST channel is tested with and installs Renuxcord RUST on it. Without one, an
 # install keeps the channel its launcher.conf names.
 #
-# Needs curl, tar, and `brotli` or node to unpack Discord's package. SUNBIRD_SITE
-# points the pins and the Sunbird install at a local server for testing.
+# Needs curl, tar, and `brotli` or node to unpack Discord's package. RENUXCORD_SITE
+# points the pins and the Renuxcord RUST install at a local server for testing.
 set -eu
 
 main() {
-   site=${SUNBIRD_SITE:-https://assets.sunbird.tools}
-   sunbird=1
+   site=${RENUXCORD_SITE:-https://renuxchan.github.io/Renuxcord-RUST}
+   renuxcord=1
    uninstall=
-   channel=${SUNBIRD_CHANNEL:-}
+   channel=${RENUXCORD_CHANNEL:-}
    while :; do
       case ${1:-} in
-         --no-sunbird) sunbird= ;;
+         --no-renuxcord) renuxcord= ;;
          --uninstall) uninstall=1 ;;
          --channel=*) channel=${1#--channel=} ;;
          --channel)
@@ -41,7 +41,7 @@ main() {
    case $channel in
       '' | stable | prerelease) ;;
       *)
-         echo "There is no Sunbird channel named '$channel'. Use stable or prerelease." >&2
+         echo "There is no Renuxcord RUST channel named '$channel'. Use stable or prerelease." >&2
          exit 1
          ;;
    esac
@@ -74,7 +74,7 @@ main() {
       sha256() { shasum -a 256 "$1" | cut -d' ' -f1; }
    fi
 
-   # One folder per user, replaced on each run, so Sunbird's launcher keeps finding
+   # One folder per user, replaced on each run, so Renuxcord RUST's launcher keeps finding
    # Discord after an update.
    case $os in
       # Not under XDG_DATA_HOME, where Discord keeps its data in discord-phoenix.
@@ -88,15 +88,15 @@ main() {
    esac
    dir=${1:-$dir}
 
-   # The channel an existing Sunbird install updates from (`launcher.conf`, as
-   # sunbird-linux.sh and sunbird-macos.sh read it).
+   # The channel an existing Renuxcord RUST install updates from (`launcher.conf`, as
+   # renuxcord-linux.sh and renuxcord-macos.sh read it).
    if [ -z "$channel" ]; then
       case $os in
          linux) conf=${LIBDISCORD_DATA_DIR:-${XDG_DATA_HOME:-$HOME/.local/share}/discord-phoenix} ;;
          macos) conf=${LIBDISCORD_DATA_DIR:-$HOME/Library/Application Support/libdiscord} ;;
          windows) conf=$(cygpath -u "$LOCALAPPDATA")/DiscordPhoenix ;;
       esac
-      channel=$(sed -n 's/^ *channel *= *//p' "$conf/sunbird/launcher.conf" 2>/dev/null | tail -n 1 | tr -d ' \r')
+      channel=$(sed -n 's/^ *channel *= *//p' "$conf/renuxcord-rust/launcher.conf" 2>/dev/null | tail -n 1 | tr -d ' \r')
    fi
    [ "$channel" = prerelease ] || channel=stable
    # Each channel's build publishes the pins its release is tested with.
@@ -130,7 +130,7 @@ main() {
       installed=$(cat "$dir/$stamp" 2>/dev/null || true)
    fi
 
-   # What Sunbird's Updater tab leaves beside the folder (scripts/sunbird-linux.sh),
+   # What Renuxcord RUST's Updater tab leaves beside the folder (scripts/renuxcord-linux.sh),
    # removed only when it carries the marker: a staged build would otherwise
    # replace a fresh install on the next start.
    clear_staged() {
@@ -141,19 +141,19 @@ main() {
       done
    }
 
-   # Runs Sunbird's installer for this OS. Fetched whole first, so a failed
+   # Runs Renuxcord RUST's installer for this OS. Fetched whole first, so a failed
    # download is an error instead of an empty script that does nothing.
-   sunbird_sh() {
+   renuxcord_sh() {
       case $site in
          https://* | http://127.0.0.1 | http://127.0.0.1[:/]* | http://localhost | http://localhost[:/]*) ;;
          *)
-            echo "SUNBIRD_SITE must be https:// or a localhost server, not $site" >&2
+            echo "RENUXCORD_SITE must be https:// or a localhost server, not $site" >&2
             exit 1
             ;;
       esac
-      script=$(curl -fsSL "$site/plugins/sunbird-$os.sh") ||
-         { echo "Couldn't download Sunbird's installer from $site" >&2; exit 1; }
-      printf '%s\n' "$script" | SUNBIRD_CHANNEL=$channel sh -s -- "$@"
+      script=$(curl -fsSL "$site/plugins/renuxcord-$os.sh") ||
+         { echo "Couldn't download Renuxcord RUST's installer from $site" >&2; exit 1; }
+      printf '%s\n' "$script" | RENUXCORD_CHANNEL=$channel sh -s -- "$@"
    }
 
    if [ -n "$uninstall" ]; then
@@ -170,14 +170,14 @@ main() {
       else
          echo "Discord isn't installed in $dir"
       fi
-      # Sunbird goes too only when its launcher starts this Discord: one set up for
+      # Renuxcord RUST goes too only when its launcher starts this Discord: one set up for
       # another Discord (an AppImage, say) stays.
-      launcher=${XDG_DATA_HOME:-$HOME/.local/share}/sunbird/sunbird
+      launcher=${XDG_DATA_HOME:-$HOME/.local/share}/renuxcord/renuxcord
       if [ "$os" = linux ] && grep -qF "discord='$dir/" "$launcher" 2>/dev/null; then
-         sunbird_sh --uninstall
+         renuxcord_sh --uninstall
       elif [ "$os" != windows ]; then
-         echo "Sunbird was left as it is. To remove it too, run:"
-         echo "  curl -fsSL $site/plugins/sunbird-$os.sh | sh -s -- --uninstall"
+         echo "Renuxcord RUST was left as it is. To remove it too, run:"
+         echo "  curl -fsSL $site/plugins/renuxcord-$os.sh | sh -s -- --uninstall"
       fi
       exit 0
    fi
@@ -205,7 +205,7 @@ main() {
    }
    trap cleanup EXIT
    pins=$(curl -fsSL "$builds" 2>/dev/null) || {
-      [ "$channel" = stable ] && builds=https://update.sunbird.tools/discord.json &&
+      [ "$channel" = stable ] && builds=https://renuxchan.github.io/Renuxcord-RUST/discord.json &&
          pins=$(curl -fsSL "$builds")
    } || pins=
    pin=$(printf '%s' "$pins" | tr -d '\n' | sed -n "s/.*\"$os-$arch\": *{\([^}]*\)}.*/\1/p")
@@ -214,9 +214,9 @@ main() {
       url=$(echo "$pin" | field url)
       version=$(echo "$pin" | field version)
       allowed "$url" && pinned=1 &&
-         echo "$version (recommended, Sunbird supported)|$version|$url|$(echo "$pin" | field sha256)|$(echo "$pin" | field size)" >>"$list"
+         echo "$version (recommended, Renuxcord RUST supported)|$version|$url|$(echo "$pin" | field sha256)|$(echo "$pin" | field size)" >>"$list"
    fi
-   # Discord's release channels, kept apart from the Sunbird `channel`.
+   # Discord's release channels, kept apart from the Renuxcord RUST `channel`.
    for release in stable ptb canary development; do
       manifest=$(curl -fsS "https://discord.com/api/updates/distributions/phoenix/manifests/latest?channel=$release&platform=$platform&arch=$cdn_arch" 2>/dev/null) || continue
       full=$(echo "$manifest" | sed -n 's/.*"full": *{\([^}]*\)}.*/\1/p')
@@ -233,7 +233,7 @@ main() {
 
    pick=1
    count=$(wc -l <"$list" | tr -d ' ')
-   # The cursor moves over the builds and then the Sunbird checkbox, row count+1.
+   # The cursor moves over the builds and then the Renuxcord RUST checkbox, row count+1.
    cursor=1
    box=$((count + 1))
    # stdin is this script under `curl | sh`, so keys come from the terminal. With
@@ -251,7 +251,7 @@ main() {
             line = sprintf("%s %s", NR == p ? "(*)" : "( )", $1)
             printf (NR == c ? "\033[1;36m> %s\033[0m" : "  %s"), line; printf "\033[K\n"
          }' "$list" >&3
-         line="[$([ -n "$sunbird" ] && echo x || echo ' ')] Install Sunbird for it"
+         line="[$([ -n "$renuxcord" ] && echo x || echo ' ')] Install Renuxcord RUST for it"
          if [ "$cursor" = "$box" ]; then
             printf '\n\033[1;36m> %s\033[0m\033[K\n' "$line" >&3
          else
@@ -268,10 +268,10 @@ main() {
             ' ')
                if [ "$cursor" != "$box" ]; then
                   pick=$cursor
-               elif [ -n "$sunbird" ]; then
-                  sunbird=
+               elif [ -n "$renuxcord" ]; then
+                  renuxcord=
                else
-                  sunbird=1
+                  renuxcord=1
                fi
                ;;
             q) exit 1 ;;
@@ -280,7 +280,7 @@ main() {
       done
       printf '\033[?25h' >&3
    elif [ -z "$pinned" ]; then
-      echo "Couldn't fetch the build Sunbird supports from $builds" >&2
+      echo "Couldn't fetch the build Renuxcord RUST supports from $builds" >&2
       exit 1
    fi
    build=$(sed -n "${pick}p" "$list")
@@ -320,12 +320,12 @@ EOF
       mv "$unpacked/$name" "$app" || { [ ! -e "$unpacked.old" ] || mv "$unpacked.old" "$app"; exit 1; }
       # The app another Discord channel's build installed before.
       [ -z "$installed_app" ] || [ "$installed_app" = "$name" ] || rm -rf "${dir:?}/$installed_app"
-      # A Sunbird set up for the old folder starts the app in it until the
-      # Sunbird step below points it here.
-      if [ -n "$legacy" ] && [ -n "$sunbird" ]; then
+      # A Renuxcord RUST set up for the old folder starts the app in it until the
+      # Renuxcord RUST step below points it here.
+      if [ -n "$legacy" ] && [ -n "$renuxcord" ]; then
          rm -rf "$legacy"
       elif [ -n "$legacy" ]; then
-         echo "$legacy stays: Sunbird may still start the app in it. Remove it once nothing does."
+         echo "$legacy stays: Renuxcord RUST may still start the app in it. Remove it once nothing does."
       fi
       printf '%s\n%s\n' "$version" "$name" >"$dir/$stamp"
       app=$(cd "$app" && pwd -P)
@@ -338,7 +338,7 @@ EOF
       dir=$(cd "$dir" && pwd)
       echo "Discord $version is in $dir"
    fi
-   [ -n "$sunbird" ] || exit 0
+   [ -n "$renuxcord" ] || exit 0
 
    case $os in
       linux)
@@ -349,13 +349,13 @@ EOF
          ;;
       macos) ;;
       windows)
-         echo "On Windows, install Sunbird with its launcher from $site instead."
+         echo "On Windows, install Renuxcord RUST with its launcher from $site instead."
          exit 0
          ;;
    esac
    [ -n "$app" ] || { echo "Couldn't find Discord's executable in $dir" >&2; exit 1; }
-   echo "Installing Sunbird..."
-   sunbird_sh "$app"
+   echo "Installing Renuxcord RUST..."
+   renuxcord_sh "$app"
 }
 
 main "$@"

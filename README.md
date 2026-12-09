@@ -1,347 +1,190 @@
-# Renuxcord RUST
-
-The Renuxcord mod for **Discord Phoenix**, Discord's new native app. It's a security-hardened fork of [Sunbird](https://github.com/sunbird-tools/sunbird) that you build and run yourself, and it keeps upstream's plugins and features. Using regular Discord? You want **[Renuxcord](https://github.com/Renuxchan/Renuxcord)** instead. The `main` branch mirrors upstream, and this branch, `renuxcord-rust`, holds the changes below.
-
-**Install on Windows:** download **[RenuxcordRUST-Setup.exe](https://github.com/Renuxchan/Renuxcord-RUST/releases/latest/download/RenuxcordRUST-Setup.exe)**, run it, then press **Install**. Install Discord Phoenix first. The setup holds everything it installs, so it downloads nothing. It adds Start menu and desktop shortcuts, and lists Renuxcord RUST in **Settings › Apps** so you can uninstall it there. It isn't code-signed, so Windows SmartScreen or your antivirus may warn about it.
-
-**What this fork changes**
-
-- No code is ever downloaded over your build. The Windows launcher installs only the `phoenix.dll` built next to it. It never replaces itself or the DLL from sunbird.tools or GitHub, and the runtime never offers upstream loaders. To update, pull and build again.
-- Plugin interceptors, JS or wasm, never see login, OAuth, MFA or password-change requests, so a plugin can't read your password, 2FA codes or a new token.
-- A plugin update that adds permissions always asks first. That includes plugins that declared none, which upstream updated silently at startup.
-- The debug shell always requires its per-start token. On phones it used to accept any local app.
-- Auto-start, plugin update checks and taking over Discord's own shortcuts, `discord://` links and startup entry are all off until you turn them on in Settings.
-- Discord update downloads must come from a plain `*.dl2.discordapp.net` host, so a crafted URL can't slip past the check.
-- Badge images are only unwrapped from Discord's own CDN badge path, so a message can't make you fetch a URL its sender chose and leak your IP address.
-- Requests sent with your Discord session never follow a redirect, so the token can't be forwarded to another host.
-
-**Build on Windows** (needs Rust, Visual Studio's C++ tools and LLVM's `clang-cl` on `PATH`):
-
-```powershell
-cargo build --release -p phoenix-loader -p phoenix-inject
-```
-
-Then build the installer from those two files. It uses the C# compiler that ships with Windows and writes `dist\RenuxcordRUST-Setup.exe`:
-
-```powershell
-powershell -ExecutionPolicy Bypass -File installer/build.ps1
-```
-
-Or skip the installer: run `target\release\phoenix-inject.exe` once from that folder, with `phoenix.dll` beside it. It installs both to `%LOCALAPPDATA%\Sunbird` and adds "Renuxcord RUST" shortcuts. Either way, uninstall from **Settings › Apps** or with `%LOCALAPPDATA%\Sunbird\sunbird.exe --uninstall`.
-
-Still true of this fork: it bypasses Discord's access gate and client checks, which is against Discord's terms. The Android patcher still signs with the public key in `crates/patcher/keys/`. The upstream README follows.
-
 <div align="center">
 
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset=".github/assets/sunbird-dark.svg">
-  <img src=".github/assets/sunbird-light.svg" width="88" alt="">
-</picture>
+<img src="site/logo.svg" width="88" alt="">
 
-# Sunbird
+# Renuxcord RUST
 
-A client modification and plugin platform for Discord Phoenix.
+The Renuxcord mod for Discord Phoenix, Discord's new native app.
 
-[sunbird.tools](https://sunbird.tools/) · [Discord](https://discord.gg/HuJbSbZctZ) · [Plugin API](crates/runtime/phoenix.d.ts) · [License](LICENSE)
+[Website](https://renuxchan.github.io/Renuxcord-RUST/) · [Download for Windows](https://github.com/Renuxchan/Renuxcord-RUST/releases/latest/download/RenuxcordRUST-Setup.exe) · [Plugin API](crates/runtime/phoenix.d.ts) · [Renuxcord](https://github.com/Renuxchan/Renuxcord)
 
 </div>
 
-Sunbird is a client modification for Discord Phoenix, Discord's native Rust client. If you know Vencord or BetterDiscord, it is the same idea for Phoenix: plugins, quality-of-life changes, custom UI, and themes, managed from settings inside the client. Underneath is a sandboxed TypeScript runtime with its own typed plugin API.
+Renuxcord RUST brings plugins, themes and quality-of-life fixes to Discord Phoenix, the native client Discord is building in Rust. It's written in Rust too, runs every plugin in a sandbox (QuickJS for JavaScript, wasmtime for WebAssembly), and never patches Discord's own files, so a Discord update doesn't undo it. On regular Discord, use [Renuxcord](https://github.com/Renuxchan/Renuxcord) instead.
 
-Sunbird runs on Android, iOS, Windows, Linux, and macOS. No root or Xposed is needed, and on desktop the mod never patches Discord's files, so a Discord update does not undo it.
+## Install on Windows
 
-Phoenix is still an unreleased alpha, so today's installers also deal with its access gate and fast-changing builds. That is pre-release plumbing around the mod, not the point of Sunbird. Alpha bugs and missing Phoenix features are not Sunbird bugs, and they are not worth reporting to Discord.
+1. Download **[RenuxcordRUST-Setup.exe](https://github.com/Renuxchan/Renuxcord-RUST/releases/latest/download/RenuxcordRUST-Setup.exe)** (Windows 10 or 11, x64).
+2. Run it. The setup isn't code-signed yet, so Windows may say it protected your PC: choose **More info**, then **Run anyway**.
+3. Press **Install**. When Discord Phoenix isn't installed yet, leave **Install Discord Phoenix** ticked.
 
-## Install
+Discord Phoenix isn't on Discord's download page yet, so the setup gets it for you. It downloads the build Renuxcord RUST is tested with straight from Discord's own servers (`*.dl2.discordapp.net`), checks the download's size and SHA-256 against the pin in [`web/discord.json`](web/discord.json), and installs it to `%LOCALAPPDATA%\Programs\Discord Phoenix`. Renuxcord RUST itself is inside the setup, so nothing else is downloaded. It goes to `%LOCALAPPDATA%\RenuxcordRUST`, with a Start menu shortcut and an optional desktop one. No admin rights are needed.
 
-Open [sunbird.tools](https://sunbird.tools/) and pick your platform. The install method differs because Phoenix is packaged differently on each one:
+Open Discord with the **Renuxcord RUST** shortcut, then open **Settings › Renuxcord RUST** to install plugins from the catalog, turn them on and change their settings. `Ctrl+Shift+X` opens the developer tools. **Renuxcord RUST (access gate only)** starts Discord without plugins, in case an update breaks one.
 
-- **Android (9+, arm64 and armv7):** the site builds a ready-to-install Sunbird APK in your browser, either as `com.discord` or side by side as `com.discord.phoenix`, with your catalog selections and an optional Frida gadget. To sign it with your own key instead, apply the Sunbird patch in [Morphe Manager](https://github.com/sunbird-tools/morphe-patches). On first launch, Sunbird downloads the selected plugins into app storage. Unfinished downloads retry on the next launch, and removed plugins stay removed across updates. Install custom plugins from a file in Sunbird settings.
-- **iOS:** the site patches a decrypted Discord IPA in your browser, either one you select or the one it fetches from a third-party mirror and checks against a known SHA-256. Sideload the result with a tool such as AltStore or Sideloadly, open Discord, switch it to the new native client, and relaunch it.
-- **Windows 10 or newer (x86-64 and arm64):** install Discord Phoenix first from the mirror the site links, and compare its SHA-256 with the one listed there. Then download the Sunbird launcher from the [latest GitHub release](https://github.com/sunbird-tools/sunbird/releases/latest), `sunbird-windows-x86_64.exe` or `sunbird-windows-aarch64.exe` on Arm, and run it once. It installs to `%LOCALAPPDATA%\Sunbird` and adds Sunbird shortcuts to the Start Menu and Desktop, plus a **Sunbird (access gate only)** shortcut that starts Discord without plugins. The launcher starts Discord with the mod loaded, updates itself on every launch, and checks that what it downloads is really a Sunbird launcher or loader, so a captive-portal page or a half-finished download is thrown away instead of installed. Downloads use Windows' own HTTP stack, so the system proxy and certificate store apply. SmartScreen may ask about the launcher, where "More info" then "Run anyway" starts it.
-- **Linux (x86-64 and arm64):** run the command below. It lists Discord Phoenix builds with the one Sunbird supports first, checks the download's SHA-256, installs Discord into `~/.local/opt/discord-phoenix`, and adds **Sunbird** and **Sunbird (access gate only)** to your app menu. Unpacking needs `brotli` or `node`. Run it again to switch builds.
+To update, run the newest setup: it keeps your plugins and settings. To uninstall, open **Settings › Apps**, find Renuxcord RUST and press **Uninstall**. Discord Phoenix and your login stay.
 
-  ```sh
-  curl -fsSL https://assets.sunbird.tools/plugins/install-discord.sh | sh
-  ```
+The setup also runs from a terminal:
 
-- **macOS (Apple silicon and Intel):** quit Discord Phoenix and Sunbird, then run the same command in Terminal with `brotli` or `node` installed. Pick the recommended build and leave "Install Sunbird for it" selected. Discord Phoenix goes in `~/Applications/Discord Phoenix`, and Sunbird is a separate app that starts a re-signed copy of it with the mod loaded, keeps the copy and loader up to date, and leaves Discord's own app untouched. Open Sunbird from the path the installer prints. The copy may ask you to sign in once. If banners or Dock badges are missing, open **System Settings → Notifications**, select **Discord Phoenix** (or **Sunbird** if listed), and turn on **Allow Notifications** and **Badge application icon**.
-
-  ```sh
-  curl -fsSL https://assets.sunbird.tools/plugins/install-discord.sh | sh
-  ```
-
-After installing, open Discord through Sunbird and go to Settings → Sunbird. There you can toggle plugins, change their settings, install plugins from a URL or a file, edit their code, and open the JavaScript console. On desktop, `Ctrl+Shift+X` opens DevTools (`Cmd+Shift+X` on macOS).
-
-Like other client mods, Sunbird hooks client internals, and Phoenix is moving quickly while it is in alpha. If a new Discord build misbehaves, turn plugins off. On Windows and Linux, **Sunbird (access gate only)** starts Phoenix without the runtime until Sunbird catches up. When a Discord update gets ahead of Sunbird, the next start lists the patches that failed and offers to install a newer Sunbird. If none has shipped yet, use the access gate only shortcut in the meantime.
-
-Desktop launchers check for a newer loader before they start Discord, and plugin updates are handled in Settings. To remove Sunbird on Windows, run `%LOCALAPPDATA%\Sunbird\sunbird.exe --uninstall`. On Linux or macOS, end the install command with `sh -s -- --uninstall`. That removes Discord Phoenix's folder and keeps your login, then prints the command that removes Sunbird too:
-
-```sh
-curl -fsSL https://assets.sunbird.tools/plugins/sunbird-linux.sh | sh -s -- --uninstall
-curl -fsSL https://assets.sunbird.tools/plugins/sunbird-macos.sh | sh -s -- --uninstall
+```powershell
+.\RenuxcordRUST-Setup.exe --install --with-discord --start
 ```
 
-On mobile, remove the Sunbird app as you would any other app.
+`--install` takes `--with-discord` (also install Discord Phoenix when it's missing), `--no-desktop` and `--start`. `--uninstall` and `--status` do what they say.
+
+Client mods are against Discord's Terms of Service, and Renuxcord RUST also opens the Phoenix alpha for accounts Discord hasn't let in yet. Discord rarely acts on mods alone, but the risk is never zero, so use an account you can afford to lose.
+
+## Built to be safe
+
+- Nothing is downloaded over your install. The launcher starts only the `phoenix.dll` installed beside it and never replaces itself or the DLL. Updates come only from a newer setup you choose to run.
+- Plugins never see login, OAuth, two-factor or password-change requests, so a plugin can't read your password, codes or a new token.
+- A plugin update that wants more permissions always asks first, including plugins that declared none.
+- The debug shell always needs its per-start token, so other apps on your PC can't use it.
+- Start at login, plugin update checks, and taking over Discord's own shortcuts, `discord://` links and startup entry are all off until you turn them on.
+- Discord downloads must come from a plain `*.dl2.discordapp.net` host and match their pinned size and SHA-256.
+- Badge images are only taken from Discord's own CDN path, so a message can't make you load a URL its sender chose and leak your IP address.
+- Requests made with your Discord session never follow a redirect, so your token can't be sent to another host.
 
 ## Plugins
 
-Plugins are how Sunbird changes Discord. Each one is a small TypeScript bundle that Sunbird runs in QuickJS with a typed `phoenix` object. A plugin can watch or change events as Discord handles them, add UI inside Discord, keep its own settings and data, and, only with permission, talk to Discord or the web.
-
-Manage plugins in Settings → Sunbird. You can turn a plugin on or off, open its page to change settings and see what it can reach, edit its code, apply updates, or uninstall it. The catalog installs bundled plugins from [assets.sunbird.tools](https://assets.sunbird.tools/). You can also install a plugin from a local `.js` file or an HTTPS link to one, including a GitHub file or a gist. TypeScript sources need to be bundled to JavaScript first.
-
-The bundled plugins live in [`plugins/`](plugins/). CI bundles them with esbuild ([`web/tools/bundle-plugins.ts`](web/tools/bundle-plugins.ts)) and publishes them to the same site, so installed copies can update in place.
-
-<details>
-<summary>Bundled plugins</summary>
-
-**Messages and media**
+The catalog is built from [`plugins/`](plugins/) by this repository and served by the [website](https://renuxchan.github.io/Renuxcord-RUST/), so installed plugins update in place. These run on Windows:
 
 | Plugin | What it does |
 |---|---|
-| [`bigger-stream-preview`](plugins/bigger-stream-preview) | Opens the preview of someone's stream full size from the menu on them (Desktop) |
+| [`always-expand-roles`](plugins/always-expand-roles) | Always expands the role list in profile popouts |
+| [`always-super`](plugins/always-super) | Sends every reaction you add as a super reaction |
+| [`anonymise-file-names`](plugins/anonymise-file-names) | Anonymises filenames of uploaded attachments while keeping their extensions |
+| [`bigger-stream-preview`](plugins/bigger-stream-preview) | Opens the preview of someone's stream full size from the menu on them |
+| [`block-keywords`](plugins/block-keywords) | Hides messages containing words or patterns you choose |
+| [`blur-nsfw`](plugins/blur-nsfw) | Blurs images, videos, and GIFs in NSFW channels until clicked |
+| [`call-timer`](plugins/call-timer) | Shows how long you have been in a voice call (Desktop, after a restart) |
 | [`clear-urls`](plugins/clear-urls) | Removes tracking parameters from links you send and receive |
+| [`collapse-channels`](plugins/collapse-channels) | Collapses the channel list to the server rail and brings it back, from a header button or a shortcut |
+| [`ctrl-enter-send`](plugins/ctrl-enter-send) | Enter starts a new line and Ctrl+Enter sends |
 | [`dearrow`](plugins/dearrow) | Replaces YouTube titles and thumbnails in embeds using DeArrow |
-| [`fakenitro`](https://github.com/sunbird-tools/plugins/tree/main/fakenitro) | Sends custom and animated emojis as links, and renders fake emojis, stickers, and GIFs as real ones |
+| [`desktop-themes`](plugins/desktop-themes) | Live .theme.css themes on Desktop Phoenix |
+| [`disable-call-idle`](plugins/disable-call-idle) | Stops Discord from leaving a DM call after 3 minutes alone and from moving or disconnecting idle members for server AFK |
+| [`emoji-spam`](plugins/emoji-spam) | Reacts to a message with a series of emojis, or spells a word in letter emojis |
+| [`favorite-anything`](plugins/favorite-anything) | Adds the GIF favorite star to images, image links and videos (Windows, x86-64 Linux, Android and iOS media viewer) |
 | [`fix-embeds`](plugins/fix-embeds) | Rewrites X/Twitter, Instagram, TikTok, and custom links for working embeds |
-| [`keyword-notify`](https://github.com/sunbird-tools/plugins/tree/main/keyword-notify) | Notifies you when someone says one of your keywords or regexes in the servers you pick |
+| [`font-changer`](plugins/font-changer) | Change Discord's fonts on desktop or import a font on Android |
+| [`game-activity-toggle`](plugins/game-activity-toggle) | Adds a game activity button next to Mute button |
+| [`gif-names`](plugins/gif-names) | Names your GIFs so :name: in a message sends them, with a library of every name |
+| [`gif-paste`](plugins/gif-paste) | Puts a GIF chosen in the picker into the message box instead of sending it |
+| [`global-badges`](plugins/global-badges) | Shows user badges from other Discord client mods on profiles, fetched from Equibadges (badges.equicord.org) |
+| [`hide-composer-buttons`](plugins/hide-composer-buttons) | Hides extra buttons in the message bar (Gift, Voice Message, etc.) |
+| [`member-count`](plugins/member-count) | Shows how many members a server has, and how many are online, in its tooltip in the server list |
 | [`message-latency`](plugins/message-latency) | Marks messages that took long to send with a clock in their header |
-| [`message-logger`](https://github.com/sunbird-tools/plugins/tree/main/message-logger) | Keeps deleted messages and edit history |
+| [`more-quick-reactions`](plugins/more-quick-reactions) | Shows more quick reactions in the message hover bar |
+| [`new-guild-settings`](plugins/new-guild-settings) | Automatically applies mute and notification settings when joining new servers |
+| [`no-accidental-calls`](plugins/no-accidental-calls) | Hides the call buttons at the top of a DM, so a stray tap can't ring someone |
+| [`no-ads`](plugins/no-ads) | Hides Nitro, Shop and Quests in the DM list and the Gift button in the message box |
+| [`no-animations`](plugins/no-animations) | Turns off various Discord animations |
+| [`no-blocked-messages`](plugins/no-blocked-messages) | Hides messages from blocked (and optionally ignored) users completely |
+| [`no-f1`](plugins/no-f1) | Stops F1 from opening Discord's help page |
+| [`no-pending-count`](plugins/no-pending-count) | Hides the badge counts of incoming friend requests and message requests |
+| [`no-profile-themes`](plugins/no-profile-themes) | Strips profile themes, effects, avatar decorations, and name styles |
 | [`no-reply-mention`](plugins/no-reply-mention) | Stops your replies from pinging the person you reply to |
+| [`no-telemetry`](plugins/no-telemetry) | Blocks Discord's analytics events and client metrics |
+| [`notification-volume`](plugins/notification-volume) | Plays notification, call and other app sounds quieter |
+| [`questify`](plugins/questify) | Notifies you of new and finished quests, and hides the ones you don't want |
 | [`quick-delete`](plugins/quick-delete) | Adds a message action that deletes your message without asking to confirm |
-| [`send-timestamps`](plugins/send-timestamps) | Turns a time you send in backticks into a Discord timestamp |
+| [`read-all`](plugins/read-all) | Adds a button under Home in the server list that marks every server as read |
+| [`reverse-image-search`](plugins/reverse-image-search) | Searches the web for an image in a message, from the message menu |
+| [`send-and-forget`](plugins/send-and-forget) | Stays in the current channel after forwarding a message to one channel or DM |
+| [`send-timestamps`](plugins/send-timestamps) | Turns a time in backticks, like `13:37` or `1:37pm`, into a Discord timestamp when you send it |
+| [`server-list-indicators`](plugins/server-list-indicators) | Shows online friend and server counts under Home in the desktop server list |
+| [`session-notifier`](plugins/session-notifier) | Notifies you when your account signs in on a new device |
+| [`show-me-your-name`](plugins/show-me-your-name) | Shows people's usernames next to their nicknames and display names |
+| [`show-timeout-duration`](plugins/show-timeout-duration) | Shows remaining timeout duration beside usernames |
 | [`silent-message-toggle`](plugins/silent-message-toggle) | Sends messages without notifying anyone, always or when they start with a prefix |
 | [`silent-typing`](plugins/silent-typing) | Prevents Discord from sending typing indicators |
 | [`spoiler-mode`](plugins/spoiler-mode) | Adds a toggle to automatically spoiler everything you send |
+| [`spotify-tweaks`](plugins/spotify-tweaks) | Keeps Spotify playing while you talk in voice and keeps its activity while you are idle |
+| [`taptap`](plugins/taptap) | Double-tap a message to reply, or your own to edit |
 | [`text-replace`](plugins/text-replace) | Rewrites your outgoing messages by find and replace rules |
 | [`translate`](plugins/translate) | Translates messages from the message menu, or every message in selected channels, using Kagi or Google |
+| [`typing-indicator`](plugins/typing-indicator) | Shows a typing icon at the end of a channel's row in the channel list while someone types in it (Desktop Phoenix on Windows) |
 | [`unsuppress-embeds`](plugins/unsuppress-embeds) | Suppresses or unsuppresses embeds on messages from the message menu |
+| [`valid-user`](plugins/valid-user) | Fixes mentions of people Phoenix hasn't loaded showing up as @unknown-user |
+| [`view-icons`](plugins/view-icons) | Lets you copy and save avatars opened in the media viewer |
 | [`view-raw`](plugins/view-raw) | Opens a message's raw text and JSON in a viewer |
-
-**People and servers**
-
-| Plugin | What it does |
-|---|---|
-| [`global-badges`](plugins/global-badges) | Shows user badges from other Discord client mods on profiles |
-| [`member-count`](plugins/member-count) | Shows how many members a server has, and how many are online, in its tooltip in the server list (Desktop) |
-| [`permissions-viewer`](https://github.com/sunbird-tools/plugins/tree/main/permissions-viewer) | Shows someone's roles and permissions on a server and in a channel |
-| [`platform-indicators`](https://github.com/sunbird-tools/plugins/tree/main/platform-indicators) | Shows which devices people are online from: desktop, mobile, web or console |
-| [`questify`](plugins/questify) | Notifies you of new and finished quests, and hides the ones you don't want |
-| [`read-all`](plugins/read-all) | Adds a button under Home in the server list that marks every server as read (Desktop) |
-| [`reviewdb`](https://github.com/sunbird-tools/plugins/tree/main/reviewdb) | Adds a ReviewDB tab to user profiles |
-| [`server-list-indicators`](plugins/server-list-indicators) | Shows online friend and server counts under Home in the desktop server list |
-| [`session-notifier`](plugins/session-notifier) | Notifies you when your account signs in on a new device |
-| [`show-timeout-duration`](plugins/show-timeout-duration) | Shows remaining timeout duration beside usernames |
-| [`view-icons`](plugins/view-icons) | Lets you copy and save avatars opened in the media viewer (Desktop) |
 | [`voice-indicator`](plugins/voice-indicator) | Shows a speaker icon next to the name of anyone in a voice channel you can see |
-
-**Interface**
-
-| Plugin | What it does |
-|---|---|
-| [`always-expand-roles`](plugins/always-expand-roles) | Always expands the role list in profile popouts (Desktop) |
-| [`collapse-channels`](plugins/collapse-channels) | Collapses the channel list to the server rail and brings it back, from a header button or a shortcut |
-| [`ctrl-enter-send`](plugins/ctrl-enter-send) | Enter starts a new line and Ctrl+Enter sends (Desktop) |
-| [`desktop-themes`](plugins/desktop-themes) | Live `.theme.css` themes on Desktop Phoenix |
-| [`game-activity-toggle`](plugins/game-activity-toggle) | Adds a game activity button next to Mute button (Desktop) |
-| [`gif-paste`](plugins/gif-paste) | Puts a GIF chosen in the picker into the message box instead of sending it (Desktop) |
-| [`hide-composer-buttons`](plugins/hide-composer-buttons) | Hides extra buttons in the message bar (Gift, Voice Message, etc.) |
-| [`no-accidental-calls`](plugins/no-accidental-calls) | Hides the call buttons at the top of a DM, so a stray tap can't ring someone |
-| [`no-ads`](plugins/no-ads) | Hides Nitro, Shop and Quests in the DM list and the Gift button in the message box |
-| [`no-animations`](plugins/no-animations) | Turns off various Discord animations (Desktop) |
-| [`no-blocked-messages`](plugins/no-blocked-messages) | Hides messages from blocked (and optionally ignored) users completely |
-| [`no-f1`](plugins/no-f1) | Stops F1 from opening Discord's help page (Desktop) |
-| [`no-haptics`](plugins/no-haptics) | Disables haptic feedback and vibration across the app |
-| [`no-pending-count`](plugins/no-pending-count) | Hides the badge counts of incoming friend requests and message requests (Desktop) |
-| [`no-telemetry`](plugins/no-telemetry) | Blocks Discord's analytics events and client metrics |
-| [`no-profile-themes`](plugins/no-profile-themes) | Strips profile themes, effects, avatar decorations, and name styles |
-| [`notification-volume`](plugins/notification-volume) | Plays notification, call and other app sounds quieter (Desktop) |
-| [`scroll-speed-fix`](plugins/scroll-speed-fix) | Fixes slow mouse wheel scrolling in messages and DMs when Discord is zoomed in (Linux desktop) |
-| [`taptap`](plugins/taptap) | Double-tap a message to reply, or your own to edit |
-
-</details>
 
 ## Writing a plugin
 
-Start from [`plugins/example`](plugins/example/src/index.ts) for a tour of the API, or write one small bundle of your own. The plugin below adds a word count under long messages. It has two settings, and it changes the message only in this client; nothing extra is sent to Discord.
+A plugin is either one JavaScript file, which Renuxcord RUST runs in QuickJS with a typed `phoenix` object, or a WebAssembly component built from Rust against the `renuxcord:plugin` interfaces in [`wit/`](wit/). [`crates/runtime/phoenix.d.ts`](crates/runtime/phoenix.d.ts) is the JavaScript API reference, and [`plugins/example`](plugins/example/src/lib.rs) is a tour of the Rust one.
 
-```ts
+This JavaScript plugin adds a word count under long messages, in this client only:
+
+```js
 // @description Adds a word count below long messages
 // @version 1.0.0
 // @author you
 // @permissions gateway
 
 const settings = phoenix.settings.define({
-  minWords: {
-    type: "number",
-    title: "Minimum words",
-    description: "Only mark messages with at least this many words",
-    default: 80,
-  },
-  includeBots: {
-    type: "switch",
-    title: "Include bots",
-    default: false,
-  },
+  minWords: { type: "number", title: "Minimum words", default: 80 },
+  includeBots: { type: "switch", title: "Include bots", default: false },
 });
 
 phoenix.hook(phoenix.gateway.messageCreate, {
   before(message) {
     if (!settings.includeBots && message.author.bot) return;
-
     const words = message.content.trim().split(/\s+/).filter(Boolean).length;
-    const minimum = Math.max(1, Math.round(settings.minWords));
-    if (words < minimum) return;
-
-    message.content += `\n-# ${words} words`;
+    if (words >= Math.max(1, Math.round(settings.minWords))) {
+      message.content += `\n-# ${words} words`;
+    }
   },
 });
 ```
 
-The settings appear on the plugin's page in Sunbird Settings. Read them where you use them, as above, because each property returns the user's current choice. Use `phoenix.on(...)` when a plugin only needs to observe an event after Phoenix handles it; use `phoenix.hook(...)` when it needs to change the payload in `before`, drop it by returning `false`, or run in `after` with the result Phoenix saw.
+Install it from **Settings › Renuxcord RUST** with a file or a URL. The `// @` lines give its description, version, author, permissions and, optionally, `// @platform` (`desktop`, `mobile`, or an OS such as `windows`). Plugins in this repository keep the same fields in a typed `manifest.ts` (TypeScript) or in the crate's attributes (Rust), and the build writes them for you.
 
-### Plugin files
-
-An installed plugin is one JavaScript file. Sunbird takes its name from the file name, or from the folder for entry files such as `index.js`. The `// @` lines at the top give its description, version, author, and permissions. The example above has no TypeScript-only syntax, so it can be saved as `word-count.js` and installed from a file as written. Other header lines can start a plugin turned off (`// @enabled false`) or name the oldest Sunbird it needs (`// @min-sunbird ...`).
-
-An optional `platform` limits which clients can enable a plugin. Use `mobile` (Android and iOS), `desktop` (Windows, Linux and macOS), or an OS name such as `android`, `ios`, `windows`, `linux` or `macos`. An OS can include a CPU family (`linux-x86` or `linux-arm`) or a specific architecture (`linux-x86_64`, `linux-arm64`, `android-armv7` or `android-i686`). `aarch64` is an alias for `arm64`. The architecture is the one the client process runs on.
-
-Both TypeScript manifests and Rust plugin attributes accept a single target (`platform: "mobile"`) or alternatives (`platform: ["android", "linux-x86_64"]`). For a JavaScript bundle, write `// @platform android,linux-x86_64`. Omitting the field keeps the plugin available on every platform. Clients outside the declared targets show **Unsupported**.
-
-Plugins in this repository are written in TypeScript instead:
-
-```text
-plugins/my-plugin/
-  manifest.ts
-  src/index.ts
-```
-
-`manifest.ts` carries the same information in typed form, and the bundler turns it into the header lines:
-
-```ts
-export default {
-  description: "Adds a word count below long messages",
-  version: "1.0.0",
-  author: "you",
-  permissions: ["gateway"],
-} satisfies Phoenix.Manifest;
-```
-
-Run `node web/tools/bundle-plugins.ts --out <dir> my-plugin` to bundle one plugin for testing. On Windows, with the local debug shell enabled for the target client, `.\scripts\dev.ps1 -HotReload my-plugin` bundles it and reloads it through that shell. Leave that shell off outside development, because it can run code with your Discord session. For ordinary debugging, `phoenix.log` writes to the Console in Sunbird Settings.
-
-### The API at a glance
-
-[`crates/runtime/phoenix.d.ts`](crates/runtime/phoenix.d.ts) is the full reference. Most plugins only need a small part of it:
-
-| API | Use it for |
-|---|---|
-| `phoenix.gateway`, `phoenix.on`, `phoenix.hook` | Watching or changing gateway events as Phoenix handles them. |
-| `phoenix.ui` | Buttons, message accessories and actions, decorations, server tooltips, profile content, dialogs, pages, notifications, clipboard, and toasts. |
-| `phoenix.commands` | Slash commands in the message box. |
-| `phoenix.messages` | Local-only messages and interceptors for text you send. |
-| `phoenix.settings`, `phoenix.storage`, `phoenix.log` | Settings controls, per-plugin JSON storage, and log lines. |
-| `phoenix.stores` | Read-only SQL over Phoenix's local cache. |
-| `phoenix.discord` | Discord API calls in your session, plus request and response interceptors. |
-| `phoenix.fetch` | HTTP requests to other hosts. |
-| `phoenix.bridge` | Android host modules by number, for low-level work. |
-| `phoenix.themes` | `.theme.css` themes on Desktop Phoenix, when the current build supports them. |
-
-Good bundled plugins to read next are [`silent-typing`](plugins/silent-typing/src/index.ts) for a four-line request interceptor, [`message-latency`](plugins/message-latency/src/index.ts) for settings with a gateway hook, [`hide-composer-buttons`](plugins/hide-composer-buttons/src/index.ts) for settings that add and remove UI as they change, and [`view-raw`](plugins/view-raw/src/index.ts) for a message action that opens a page.
-
-### Permissions
-
-Declare only what a plugin uses. Settings, storage, logging, commands, and high-level UI need no permission. Everything else is left out of the plugin's `phoenix` object or refused until it is declared in `// @permissions` (or `permissions` in `manifest.ts`):
+Declare only what a plugin uses. Settings, storage, logging, commands and simple UI need no permission. Everything else is refused until declared:
 
 - `gateway`: gateway events, and the message cache through `stores`
 - `discord`: Discord API requests made as you, and request and response interceptors
 - `http`: `fetch` to any host, and images and links from any host
-- `messages`: reading and rewriting message and composer text through `messages`
-- `hooks`: host modules through `bridge`, the raw view tree, and outgoing gateway frames through `gateway.onSend`. It includes everything above.
+- `messages`: reading and rewriting message and composer text
+- `hooks`: host modules, the raw view tree and outgoing gateway frames. It includes everything above.
 
-Each plugin page in Settings lists what the plugin can reach. An update that asks for more than the copy you have is refused until you remove the plugin and install it again.
-
-A few notes from the type file are worth knowing before you start:
-
-- Some members are optional or only exist on one kind of client. They are marked with `?` in `phoenix.d.ts`, so check for them before calling them.
-- Use a setting with `type: "secret"` for API keys and tokens. It is shown masked and kept out of the plugin's log lines.
-- A replacement gateway payload is turned back into JSON, so numbers above 2^53 lose precision. Discord IDs in the typed payloads are strings.
-- Hooks and settings are removed when a plugin is turned off, reloaded, or uninstalled. If a plugin starts anything else, undo it in `phoenix.onUnload(...)` or with the remover a registration returned.
-- QuickJS is not a browser. Do not assume DOM or web globals such as `URLSearchParams` exist.
-
-## How it works
-
-- **Loader:** [`crates/loader`](crates/loader) builds the native library that starts Sunbird inside Discord: `libplm.so` in the Android APK through a renamed `DT_NEEDED`, a dylib in the iOS app, `phoenix.dll` loaded into the suspended Discord process by the Windows launcher, `libphoenix.so` through `LD_PRELOAD` on Linux, and `libphoenix.dylib` through `DYLD_INSERT_LIBRARIES` in the signed macOS copy.
-- **Runtime:** [`crates/runtime`](crates/runtime) starts QuickJS, gives each plugin its permission-scoped `phoenix` object, and evaluates the bundled and installed plugin files. The mobile and desktop runtime crates provide the platform settings, UI, and transport pieces behind that API.
-- **Hooks:** gateway events are hooked by walking Phoenix's event registry by name and swapping handler pointers. On mobile, Sunbird works through Phoenix's UI-op bridge, with [sunhook](https://github.com/sunbird-tools/sunhook) inline hooks on Android and vtable swaps on iOS. On desktop it hooks GPUI builders, `libdiscord/crates/http` vtables, and native settings directly.
-- **Pre-release builds:** Phoenix is currently gated and changes often. Sunbird finds the gate and its other targets from strings and code shape rather than fixed offsets, patches the gate in current builds, and ships no-plugin desktop fallbacks for builds it has not caught up with yet.
-- **Signing:** Android builds are signed with the key in [`crates/patcher/keys/`](crates/patcher/keys/) using APK Signature Scheme v3, so updates install over each other and you stay signed in.
-- **Updates:** CI publishes loaders and plugin bundles to assets.sunbird.tools with their checksums. Desktop launchers fetch the current loader before launch, and Settings applies plugin updates in place.
+Each plugin's page in Settings shows what it can reach. QuickJS isn't a browser, so don't count on DOM or web globals such as `URLSearchParams`, and use `type: "secret"` for API keys and tokens, which keeps them masked and out of the logs.
 
 ## Building from source
 
-Most people only need the site above. To build Sunbird itself, start with the layout, then the command for your platform.
+On Windows you need Rust (MSVC, stable), Visual Studio 2022's C++ build tools, and LLVM with `clang-cl` on `PATH`:
 
-<details>
-<summary>Repository layout</summary>
+```powershell
+cargo build --release -p phoenix-loader -p phoenix-inject
+powershell -ExecutionPolicy Bypass -File installer/build.ps1
+```
+
+The first command builds `phoenix.dll` and the launcher, the second wraps them in `dist\RenuxcordRUST-Setup.exe` with the C# compiler that ships with Windows. It also bakes in the Discord Phoenix pin from `web/discord.json`.
+
+The plugins and the website need the nightly toolchain that [`plugins/rust-toolchain.toml`](plugins/rust-toolchain.toml) names (rustup installs it on first use), binaryen's `wasm-opt`, Node.js 24 or newer, and esbuild (set `WASM_OPT` and `ESBUILD` when they aren't on `PATH`):
+
+```powershell
+powershell -ExecutionPolicy Bypass -File scripts/build-site.ps1
+```
+
+That builds every plugin, writes the catalog and `version.json`, and puts the whole site in `dist\site`, which is what the `gh-pages` branch serves. `node web/tools/bundle-plugins.ts --out <dir> <plugin>` builds a single plugin for testing.
 
 | Path | What |
 |---|---|
-| `crates/loader` | The library Discord loads (`libplm.so`, `phoenix.dll`, `libphoenix.so`, `libphoenix.dylib`). |
-| `crates/runtime` | The shared QuickJS plugin runtime and the `phoenix` API. |
-| `crates/runtime-mobile` | Android and iOS: the UI-op bridge, Settings pages, and UI patches. |
-| `crates/runtime-desktop` | Desktop: GPUI hooks, HTTP transport hooks, Sunbird pages in User Settings, and the tray. |
-| `crates/inject` | The Windows launcher (`sunbird-windows-x86_64.exe` and `sunbird-windows-aarch64.exe`). |
-| `crates/hook`, `crates/sigs`, `crates/sigscan` | Native hooking, build-independent binary locators, and the `sigscan` CLI. |
-| `crates/ui-mobile`, `crates/wire` | Mobile UI-op and bridge frame codecs. |
-| `crates/ui-desktop` | Desktop host primitives: clipboard, URLs, notifications, tray, and GPUI surface hooks. |
-| `crates/patcher`, `crates/patcher-web` | The APK and IPA patcher CLI, and its wasm build for the site. |
-| `crates/stand-in*` | A fake gateway library for testing hooks without Discord. |
-| `docs/` | Phoenix schema generated from the documented mobile build. |
-| `plugins/` | Bundled TypeScript plugins. |
-| `scripts/` | Desktop installers and dev build helpers. |
-| `web/` | Assets CI deploys to assets.sunbird.tools. |
-| `frida/` | Frida gadget bootstrap. |
+| `crates/loader` | `phoenix.dll`, which the launcher loads into Discord |
+| `crates/inject` | `RenuxcordRUST.exe`, the launcher, installer and uninstaller |
+| `crates/runtime`, `crates/runtime-desktop` | The plugin runtime, the `phoenix` API, Settings pages and the tray |
+| `crates/hook`, `crates/sigs`, `crates/sigscan` | Native hooks, build-independent binary locators and the `sigscan` CLI |
+| `crates/ui-desktop` | Clipboard, links, notifications, the tray and GPUI hooks |
+| `crates/sdk`, `crates/plugin-pack`, `wit/` | The Rust plugin SDK, the tool that packs plugins as components, and their interfaces |
+| `plugins/` | The catalog's plugins |
+| `installer/` | The Windows setup |
+| `site/`, `scripts/build-site.ps1` | The website and its build |
+| `web/` | The Discord Phoenix pin and the plugin bundler |
 
-</details>
+The Android, iOS, Linux and macOS code is still here, but only the Windows release is built and tested. [AGENTS.md](AGENTS.md) has the details, and [CONTRIBUTING.md](CONTRIBUTING.md) explains how to send a change.
 
-<details>
-<summary>Build commands</summary>
+## License
 
-On Linux and Apple silicon macOS, `nix build` builds the patcher CLI by default.
-Use `nix run .#patcher` or `nix run .#sigscan` to run either CLI.
-`nix build .#patcher-web` puts the browser patcher in `result/pkg/`.
-`nix build .#plugins` puts the public plugin bundles and their index in `result/plugins/`.
-
-- **Android (Linux with Nix):**
-
-  ```sh
-  nix develop
-  nu scripts/phoenix.nu base.apk config.arm64_v8a.apk config.xxhdpi.apk config.en.apk
-  ```
-
-  Pass `config.armeabi_v7a.apk` instead of the arm64 split for a 32-bit phone. This builds the loader and the patcher, bundles the plugins, patches the splits, and installs them with `adb`.
-
-- **Android (Windows):** `.\scripts\dev.ps1` (needs `cargo-ndk`, the Android SDK and NDK, and a JDK).
-- **Windows desktop:** `.\scripts\dev.ps1 -Desktop` for the dev loop, or `cargo build --release -p phoenix-loader -p phoenix-inject` for `phoenix.dll` and the launcher. CI lints and tests the desktop crates on `windows-latest` (x86-64, MSVC) on every pull request, and builds both binaries with `-C target-feature=+crt-static`.
-- **Linux desktop:** `cargo build --release -p phoenix-loader` (`target/release/libphoenix.so`).
-- **macOS desktop:** `cargo build --release -p phoenix-loader` (`target/release/libphoenix.dylib`).
-- **iOS:** built on macOS with Xcode for `aarch64-apple-ios` (see [`nix/darwin-checks.nix`](nix/darwin-checks.nix)).
-- **Plugins and site assets:** `node web/tools/bundle-plugins.ts` and `nu scripts/site.nu web`.
-
-The site itself lives in [sunbird-tools/site](https://github.com/sunbird-tools/site).
-
-</details>
-
-## Help and contributing
-
-Questions and bug reports are welcome in [Discord](https://discord.gg/HuJbSbZctZ) and [GitHub Issues](https://github.com/sunbird-tools/sunbird/issues). For a bug report, include your platform, the Sunbird version shown in Settings, the plugin involved if there is one, and what you did before it happened. Logs help, but remove tokens, message content, and anything private first.
-
-If you are changing code, read [CONTRIBUTING.md](CONTRIBUTING.md) for how changes are reviewed, and [AGENTS.md](AGENTS.md) before touching code. AGENTS.md is the detailed map of the crates, build and debug workflows, signing and privacy rules, and code style. For Phoenix internals, start with the generated schema in [`docs/phoenix-356207.md`](docs/phoenix-356207.md) before decompiling anything again.
-
-## Contributors
-
-<a href="https://github.com/sunbird-tools/sunbird/graphs/contributors">
-  <img src="https://contrib.rocks/image?repo=sunbird-tools/sunbird" alt="Contributors" />
-</a>
-
-<sub>Licensed under [EUPL-1.2](LICENSE). Not affiliated with Discord.</sub>
+Renuxcord RUST is licensed under the [EUPL-1.2](LICENSE). It's a modified version of a work licensed under the EUPL-1.2, modified since 9 December 2026, and its changes are under the same licence. Not affiliated with Discord.
