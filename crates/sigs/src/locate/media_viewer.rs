@@ -48,6 +48,15 @@ pub struct AvatarViewer {
 }
 
 pub fn avatar_viewer(ix: &Index<'_>) -> Found<AvatarViewer> {
+   // 2.0.101081 dropped both types' `Serialize`, and with it every field name
+   // they had: nothing names where the flags sit, though the builder writes
+   // the same bytes as 2498's.
+   if ix.text(ITEM_FIELD).is_empty() {
+      return Err(format!(
+         "no ViewerItem Serialize names {}, so the viewer flags can't be placed",
+         String::from_utf8_lossy(ITEM_FIELD)
+      ));
+   }
    let [copy, save] = fields(ix, ITEM_FIELD, [ITEM_FIELD, b"can_save"])?;
    let [hide_options] = fields(ix, START_FIELD, [b"hide_media_options"])?;
    if save != copy + 1 {

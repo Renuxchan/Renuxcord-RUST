@@ -12,15 +12,22 @@
 use crate::{
    Found,
    index::{
+      Func,
       Index,
       Isa,
       Op,
       Reg,
       Step,
       Value,
-      flow,
+      flow::{
+         self,
+         Val,
+      },
    },
 };
+
+/// The id the render gives its panel stack, which the runtime catches.
+const STACK: &[u8] = b"user-panels";
 
 #[derive(Clone, Copy, Debug, serde::Serialize, serde::Deserialize)]
 pub struct UserPanel {
@@ -35,11 +42,11 @@ pub struct UserPanel {
    pub wrapper: usize,
 }
 
-/// The user panel render: the one function naming both the `user-panels` stack
-/// and the `user-panel-avatar`, with one caller (the user panel view), so a
-/// shared helper is never taken.
+/// The user panel render: the one function giving `Div::id` the `user-panels`
+/// stack's id, with one caller (the user panel view), so a shared helper is
+/// never taken.
 pub fn user_panels(ix: &Index<'_>) -> Found<UserPanel> {
-   let render = ix.literal(b"user-panels").one("user panel render")?;
+   let render = render(ix)?;
    let callers = render.callers();
    let count = callers.iter().count();
    if count != 1 {
@@ -55,6 +62,54 @@ pub fn user_panels(ix: &Index<'_>) -> Found<UserPanel> {
       wrap,
       wrapper,
    })
+}
+
+/// The one function passing [`STACK`] at its length to `Div::id(out, div, id,
+/// len)`. 2.0.101081 also loads its bytes as the start of longer ids
+/// (`user-panels-host`) and merges them onto the end of another literal, so a
+/// load alone names nothing.
+///
+/// 2.0.101081 names the stack through an element builder that takes the id
+/// right after the element and returns it (`(element, id, len)`), so GPUI's
+/// `Div::id`, which the runtime catches the stack through, never sees it.
+fn render<'ix>(ix: &'ix Index<'ix>) -> Found<Func<'ix>> {
+   let (Some(id), Some(id_len), Some(value), Some(value_len)) =
+      (ix.isa.slot_arg(1), ix.isa.slot_arg(2), ix.isa.arg(1), ix.isa.arg(2))
+   else {
+      return Err("no argument registers".to_owned());
+   };
+   let len = Val::Imm(STACK.len() as u64);
+   let mut renders = Vec::new();
+   let mut builders = Vec::new();
+   for hit in ix.text(STACK) {
+      for func in ix.loaders(hit..hit + 1) {
+         flow::walk(ix.isa, &func.flat_steps(), |_, step, regs| {
+            let Op::Call(callee) = step.op else {
+               return;
+            };
+            let passes = |ptr: Reg, size: Reg| {
+               regs[usize::from(ptr)] == Val::Addr(hit) && regs[usize::from(size)] == len
+            };
+            if passes(id, id_len) {
+               renders.push(func);
+            } else if passes(value, value_len) {
+               builders.push(callee);
+            }
+         });
+      }
+   }
+   renders.sort_unstable_by_key(|func| func.start);
+   renders.dedup_by_key(|func| func.start);
+   match (&renders[..], &builders[..]) {
+      ([render], _) => Ok(*render),
+      ([], [builder, ..]) => {
+         Err(format!(
+            "the user panel stack is named through the element builder {builder:#x}, not GPUI's \
+             Div::id, so plugin panels have no stack to join"
+         ))
+      },
+      _ => Err(format!("{} functions give Div::id the user panel stack's id", renders.len())),
+   }
 }
 
 /// The frame pointer Windows builds address the render's locals from, where
