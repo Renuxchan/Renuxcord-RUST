@@ -620,6 +620,7 @@ pub const LOCATORS: &[Locator] = &[
                found.set_value,
                match found.set_value_arg {
                   fields::ValueArg::Borrowed => "",
+                  fields::ValueArg::Windowless => " (no window)",
                   fields::ValueArg::Promoted => " (data, len)",
                },
                found.layout,
