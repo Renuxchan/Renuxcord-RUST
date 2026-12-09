@@ -310,7 +310,7 @@ pub static GUILD_AFK: Locator<GuildAfk> =
 pub static VIEWS: Locator<Views> = Locator::new("views::views", |ix| views::views(ix));
 pub static PANE_COMMANDS: Locator<PaneCommands> =
    Locator::new("chat::pane_commands", |ix| chat::pane_commands(ix));
-pub static AVATAR_VIEWER: Locator<AvatarViewer> =
+pub static AVATAR_VIEWER: Locator<Option<AvatarViewer>> =
    Locator::new("media_viewer::avatar_viewer", |ix| {
       media_viewer::avatar_viewer(ix)
    });

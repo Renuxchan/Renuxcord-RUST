@@ -30,7 +30,11 @@ static UNLOCKED: AtomicBool = AtomicBool::new(false);
 /// Hooks the avatar viewer's builder from [`crate::prepare`].
 pub fn install(image: &Image<'static>, ix: &crate::located::LazyIndex<'_>) {
    let found = match crate::located::AVATAR_VIEWER.get(ix) {
-      Ok(found) => found,
+      Ok(Some(found)) => found,
+      Ok(None) => {
+         log::info!("avatar viewer: this Discord names no viewer flags, avatars stay locked");
+         return;
+      },
       Err(err) => {
          log::warn!("avatar viewer: {err}, avatars stay locked");
          return;

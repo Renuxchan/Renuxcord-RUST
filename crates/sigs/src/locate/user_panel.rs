@@ -44,9 +44,13 @@ pub struct UserPanel {
 
 /// The user panel render: the one function giving `Div::id` the `user-panels`
 /// stack's id, with one caller (the user panel view), so a shared helper is
-/// never taken.
-pub fn user_panels(ix: &Index<'_>) -> Found<UserPanel> {
-   let render = render(ix)?;
+/// never taken. `None` on a build that names the stack through another
+/// element builder, which leaves the runtime's `Div::id` detour nothing to
+/// catch, so plugin panels stay off there.
+pub fn user_panels(ix: &Index<'_>) -> Found<Option<UserPanel>> {
+   let Some(render) = render(ix)? else {
+      return Ok(None);
+   };
    let callers = render.callers();
    let count = callers.iter().count();
    if count != 1 {
@@ -57,11 +61,11 @@ pub fn user_panels(ix: &Index<'_>) -> Found<UserPanel> {
    let wrapper = render
       .through_outlined(target)
       .ok_or_else(|| format!("the wrap call at {wrap:#x} reaches no function"))?;
-   Ok(UserPanel {
+   Ok(Some(UserPanel {
       render: render.start,
       wrap,
       wrapper,
-   })
+   }))
 }
 
 /// The one function passing [`STACK`] at its length to `Div::id(out, div, id,
@@ -71,8 +75,9 @@ pub fn user_panels(ix: &Index<'_>) -> Found<UserPanel> {
 ///
 /// 2.0.101081 names the stack through an element builder that takes the id
 /// right after the element and returns it (`(element, id, len)`), so GPUI's
-/// `Div::id`, which the runtime catches the stack through, never sees it.
-fn render<'ix>(ix: &'ix Index<'ix>) -> Found<Func<'ix>> {
+/// `Div::id`, which the runtime catches the stack through, never sees it:
+/// `None` then.
+fn render<'ix>(ix: &'ix Index<'ix>) -> Found<Option<Func<'ix>>> {
    let (Some(id), Some(id_len), Some(value), Some(value_len)) =
       (ix.isa.slot_arg(1), ix.isa.slot_arg(2), ix.isa.arg(1), ix.isa.arg(2))
    else {
@@ -101,13 +106,8 @@ fn render<'ix>(ix: &'ix Index<'ix>) -> Found<Func<'ix>> {
    renders.sort_unstable_by_key(|func| func.start);
    renders.dedup_by_key(|func| func.start);
    match (&renders[..], &builders[..]) {
-      ([render], _) => Ok(*render),
-      ([], [builder, ..]) => {
-         Err(format!(
-            "the user panel stack is named through the element builder {builder:#x}, not GPUI's \
-             Div::id, so plugin panels have no stack to join"
-         ))
-      },
+      ([render], _) => Ok(Some(*render)),
+      ([], [_, ..]) => Ok(None),
       _ => Err(format!("{} functions give Div::id the user panel stack's id", renders.len())),
    }
 }

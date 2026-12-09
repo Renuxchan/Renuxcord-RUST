@@ -1308,7 +1308,11 @@ pub const LOCATORS: &[Locator] = &[
       name:     "user panel",
       families: DESKTOP,
       run:      |ix| {
-         let found = user_panel::user_panels(ix)?;
+         let Some(found) = user_panel::user_panels(ix)? else {
+            return Ok("none on this build, which names the panel stack through an element \
+                       builder, not Div::id"
+               .to_owned());
+         };
          hookable(ix, found.render).map(|render| {
             format!(
                "render {render}, wrap call {:#x} to {:#x}",
@@ -1461,7 +1465,11 @@ pub const LOCATORS: &[Locator] = &[
       name:     "avatar viewer",
       families: DESKTOP,
       run:      |ix| {
-         let found = media_viewer::avatar_viewer(ix)?;
+         let Some(found) = media_viewer::avatar_viewer(ix)? else {
+            return Ok("none on this build, which serializes no ViewerItem or ViewerStart to \
+                       place the flags"
+               .to_owned());
+         };
          Ok(format!(
             "build {}, items +{:#x}, hide options +{:#x}, copy +{:#x}, save +{:#x}",
             hookable(ix, found.build)?,
