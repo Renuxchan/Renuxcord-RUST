@@ -28,6 +28,10 @@
 !.github/assets/
 !.github/assets/*.svg
 
+!installer/
+!installer/build.ps1
+!installer/*.cs
+
 !crates/
 !crates/*/
 !crates/*/Cargo.toml
