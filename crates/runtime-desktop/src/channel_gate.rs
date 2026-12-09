@@ -103,7 +103,7 @@ pub fn decide(
       (Channel::Stable, Err(_)) => return Verdict::Switch,
       (Channel::Prerelease, Err(err)) => {
          return Verdict::Refuse(format!(
-            "Couldn't check which Discord build {label} needs ({err}). Sunbird stays on Stable; \
+            "Couldn't check which Discord build {label} needs ({err}). Renux Rust Discord stays on Stable; \
              try again when you're online."
          ));
       },
@@ -133,7 +133,7 @@ pub fn decide(
    }
    let Some(installed_parts) = installed_parts else {
       return Verdict::Refuse(format!(
-         "Sunbird can't read which Discord build is installed, so it can't check it against \
+         "Renux Rust Discord can't read which Discord build is installed, so it can't check it against \
           Discord {}, which {label} needs.",
          pin.version
       ));
@@ -159,7 +159,7 @@ fn update_first(updater: Updater, version: &str) -> String {
    match updater {
       Updater::Unmanaged => {
          format!(
-            "Prerelease needs Discord {version}, and Sunbird can only update a Discord that \
+            "Prerelease needs Discord {version}, and Renux Rust Discord can only update a Discord that \
              install-discord.sh installed. Update this one to {version} first, or install it \
              with `{INSTALL_DISCORD}`."
          )
@@ -362,7 +362,7 @@ fn untested_stable(pin: &str) -> String {
    let installed = crate::discord_version::installed().unwrap_or_else(|| "?".to_owned());
    format!(
       "Stable is tested with Discord {pin}, older than the installed {installed}, so some \
-       features may be off until Stable catches up. Sunbird never downgrades Discord."
+       features may be off until Stable catches up. Renux Rust Discord never downgrades Discord."
    )
 }
 
@@ -374,7 +374,7 @@ pub fn offer_text(pin: &Pin) -> (String, String) {
    (
       format!("Prerelease needs Discord {} ({:.0} MB)", pin.version, pin.mb()),
       format!(
-         "Discord {installed} is installed. Sunbird stays on Stable until Discord {} is \
+         "Discord {installed} is installed. Renux Rust Discord stays on Stable until Discord {} is \
           downloaded and checked, and the next restart installs both.",
          pin.version
       ),
@@ -447,7 +447,7 @@ pub fn staged(channel: Channel, version: &str, result: &Result<(), String>, canc
          match crate::config::save_channel(channel) {
             Ok(()) => {
                Gate::Note(format!(
-                  "Discord {version} is downloaded. Restart Discord to install it with Sunbird {}.",
+                  "Discord {version} is downloaded. Restart Discord to install it with Renux Rust Discord {}.",
                   channel.label()
                ))
             },
@@ -462,7 +462,7 @@ pub fn staged(channel: Channel, version: &str, result: &Result<(), String>, canc
       Err(_) if canceled => Gate::Idle,
       Err(err) => {
          Gate::Refused(format!(
-            "Discord {version} didn't download: {err}. Sunbird stays on Stable."
+            "Discord {version} didn't download: {err}. Renux Rust Discord stays on Stable."
          ))
       },
    };
@@ -572,7 +572,7 @@ fn sticky(title: &str, body: &str, actions: Vec<NoticeAction>) -> Notice {
       accent: Some(WARNING),
       duration: None,
       actions,
-      ..Notice::plain("Sunbird", title, Some(body))
+      ..Notice::plain("Renux Rust Discord", title, Some(body))
    }
 }
 
@@ -582,7 +582,7 @@ fn show(notice: Notice) {
    let (title, body) = (notice.title.clone(), notice.body.clone());
    if notices::show_when_ready(notice, BANNER_WAIT).is_none() {
       let body = format!(
-         "{} Open User Settings -> Sunbird -> Updater.",
+         "{} Open User Settings -> RenuxRD -> Updater.",
          body.unwrap_or_default()
       );
       phoenix_ui_desktop::notify(&title, Some(&body));
@@ -594,14 +594,14 @@ fn older_notice(pin: &Pin, installed: &str) -> Notice {
    let updater = updater();
    if updater == Updater::Sunbird && is_staged(&pin.version) {
       return sticky(
-         &format!("Sunbird Prerelease needs Discord {}", pin.version),
+         &format!("Renux Rust Discord Prerelease needs Discord {}", pin.version),
          "It's downloaded. Restart Discord to install it, or switch back to Stable.",
          vec![NoticeAction::new("Restart", true, restart_for_discord), switch_back],
       );
    }
    if updater != Updater::Sunbird {
       return sticky(
-         &format!("Sunbird Prerelease needs Discord {}", pin.version),
+         &format!("Renux Rust Discord Prerelease needs Discord {}", pin.version),
          &format!(
             "Discord {installed} is installed. {} Or switch back to Stable.",
             update_first(updater, &pin.version)
@@ -615,7 +615,7 @@ fn older_notice(pin: &Pin, installed: &str) -> Notice {
    };
    sticky(
       &format!(
-         "Sunbird Prerelease needs Discord {} ({:.0} MB)",
+         "Renux Rust Discord Prerelease needs Discord {} ({:.0} MB)",
          pin.version,
          pin.mb()
       ),
@@ -637,7 +637,7 @@ fn untested_notice(installed: &str, pin: &str) -> Notice {
    };
    sticky(
       &format!("Discord {installed} isn't tested with this prerelease"),
-      &format!("Some features may be off. Sunbird Prerelease is tested with Discord {pin}.{patches}"),
+      &format!("Some features may be off. Renux Rust Discord Prerelease is tested with Discord {pin}.{patches}"),
       Vec::new(),
    )
 }
@@ -689,7 +689,7 @@ fn switch_from_banner(channel: Channel) {
    show(Notice {
       accent: None,
       ..sticky(
-         &format!("Sunbird switches to {} when Discord restarts", channel.label()),
+         &format!("Renux Rust Discord switches to {} when Discord restarts", channel.label()),
          &format!("The launcher brings the {} loader.", channel.label()),
          vec![NoticeAction::new("Restart", true, crate::restart_after_update)],
       )

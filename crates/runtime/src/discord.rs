@@ -156,8 +156,24 @@ struct RequestHook {
 
 impl RequestHook {
    fn matches(&self, method: &str, path: &str) -> bool {
-      self.filter.matches(method, path) && self.permissions.allows(self.needs)
+      !private_path(method, path)
+         && self.filter.matches(method, path)
+         && self.permissions.allows(self.needs)
    }
+}
+
+/// Requests whose bodies carry passwords, MFA codes or tokens: logins and
+/// OAuth, account changes that ask for the password and answer with a new
+/// token, and MFA setup. No plugin interceptor, JS or wasm, ever sees them.
+#[must_use]
+pub fn private_path(method: &str, path: &str) -> bool {
+   let clean = path.split(['?', '#']).next().unwrap_or(path);
+   let clean = format!("/{}", clean.trim_start_matches('/')).to_ascii_lowercase();
+   let clean = clean.trim_end_matches('/');
+   ["/auth/", "/oauth2/", "/users/@me/mfa/"]
+      .iter()
+      .any(|prefix| clean.starts_with(prefix) || clean == prefix.trim_end_matches('/'))
+      || (clean == "/users/@me" && !method.eq_ignore_ascii_case("GET"))
 }
 
 static REQUEST_HOOKS: LazyLock<Mutex<Vec<RequestHook>>> = LazyLock::new(Mutex::default);
@@ -879,5 +895,38 @@ mod tests {
       assert!(filter.matches("get", "/users/@me/badges?with_hidden=true"));
       assert!(!filter.matches("POST", "/users/@me/badges"));
       assert!(!filter.matches("GET", "/users/@me/profile"));
+   }
+
+   #[test]
+   fn keeps_credential_requests_from_interceptors() {
+      for (method, path) in [
+         ("POST", "/auth/login"),
+         ("POST", "/auth/mfa/totp"),
+         ("GET", "/auth/sessions"),
+         ("POST", "/oauth2/authorize?client_id=1"),
+         ("PATCH", "/users/@me"),
+         ("PATCH", "/users/@me/"),
+         ("POST", "/users/@me/mfa/totp/enable"),
+         ("POST", "//Auth/Login"),
+      ] {
+         assert!(private_path(method, path), "{method} {path}");
+      }
+      for (method, path) in [
+         ("GET", "/users/@me"),
+         ("PATCH", "/users/@me/settings-proto/1"),
+         ("POST", "/channels/1/messages"),
+         ("GET", "/users/@me/badges"),
+      ] {
+         assert!(!private_path(method, path), "{method} {path}");
+      }
+      let everything = RequestHook {
+         id:          1,
+         plugin:      "p".to_owned(),
+         filter:      RequestFilter::default(),
+         permissions: Arc::new(Permissions::Console),
+         needs:       Permission::DiscordWrite,
+      };
+      assert!(everything.matches("POST", "/channels/1/messages"));
+      assert!(!everything.matches("POST", "/auth/login"));
    }
 }

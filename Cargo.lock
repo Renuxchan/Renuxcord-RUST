@@ -1170,7 +1170,6 @@ dependencies = [
 name = "phoenix-inject"
 version = "0.8.0"
 dependencies = [
- "crc32fast",
  "misstep",
 ]
 

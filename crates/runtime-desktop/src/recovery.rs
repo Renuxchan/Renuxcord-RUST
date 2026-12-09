@@ -31,7 +31,7 @@ use phoenix_ui_desktop::{
 
 use crate::managed;
 
-const TITLE: &str = "Sunbird - Patch Error";
+const TITLE: &str = "Renux Rust Discord - Patch Error";
 
 static RUNNING: AtomicBool = AtomicBool::new(false);
 
@@ -65,16 +65,17 @@ fn run() {
       alert(
          TITLE,
          &format!(
-            "Sunbird {VERSION} could not patch this Discord build:\n\n{failed}\n\nThis is a \
-             development build{from}, which Sunbird does not update. Build a newer one, or start \
-             Discord through the installed Sunbird launcher."
+            "Renux Rust Discord {VERSION} could not patch this Discord build:\n\n{failed}\n\nThis \
+             build{from} is compiled from source and never downloads upstream loaders. Pull the \
+             newest source and build it again, or start Discord with the \"access gate only\" \
+             shortcut until then."
          ),
       );
       return;
    }
    let asked = format!(
-      "Sunbird {VERSION} could not patch this Discord build:\n\n{failed}\n\nDiscord most likely \
-       updated before Sunbird did. Check for a Sunbird update and install it now?"
+      "Renux Rust Discord {VERSION} could not patch this Discord build:\n\n{failed}\n\nDiscord most likely \
+       updated before Renux Rust Discord did. Check for a Renux Rust Discord update and install it now?"
    );
    if !confirm(TITLE, &asked) {
       log::info!("recovery: update declined");
@@ -86,7 +87,7 @@ fn run() {
          alert(
             TITLE,
             &format!(
-               "The update check failed: {err}\n\nTry again later from the Sunbird tray menu."
+               "The update check failed: {err}\n\nTry again later from the Renux Rust Discord tray menu."
             ),
          );
          return;
@@ -97,8 +98,8 @@ fn run() {
       alert(
          TITLE,
          &format!(
-            "Sunbird {VERSION} is already the latest release. Discord likely updated before a \
-             Sunbird build for it shipped.\n\nUntil one does, start Sunbird in access-gate-only \
+            "Renux Rust Discord {VERSION} is already the latest release. Discord likely updated before a \
+             Renux Rust Discord build for it shipped.\n\nUntil one does, start Renux Rust Discord in access-gate-only \
              mode (--gate-only) to use Discord without plugins, or wait for an update."
          ),
       );
@@ -108,7 +109,7 @@ fn run() {
       log::error!("recovery: {err}");
       alert(
          TITLE,
-         &format!("Installing Sunbird {version} failed: {err}"),
+         &format!("Installing Renux Rust Discord {version} failed: {err}"),
       );
       return;
    }
@@ -122,13 +123,13 @@ fn run() {
    // An old Windows launcher ignores `--wait-pid` and would find this
    // Discord still running.
    refresh_launcher();
-   log::info!("recovery: installed Sunbird {version}, restarting");
+   log::info!("recovery: installed Renux Rust Discord {version}, restarting");
    if let Err(err) = restart() {
       alert(
          TITLE,
          &format!(
-            "Sunbird updated to {version}, but Discord could not be restarted ({err}). Quit \
-             Discord and open Sunbird again."
+            "Renux Rust Discord updated to {version}, but Discord could not be restarted ({err}). Quit \
+             Discord and open Renux Rust Discord again."
          ),
       );
    }
@@ -137,7 +138,7 @@ fn run() {
 /// Spawns the launcher to start Discord again once this process exits, then
 /// exits. Returns only when it could not.
 pub fn restart() -> Result<(), String> {
-   let launcher = phoenix_ui_desktop::launcher().ok_or("the Sunbird launcher is not installed")?;
+   let launcher = phoenix_ui_desktop::launcher().ok_or("the Renux Rust Discord launcher is not installed")?;
    spawn_after_exit(&launcher, std::process::id())
       .map_err(|err| format!("{}: {err}", launcher.display()))?;
    std::process::exit(0);
@@ -206,7 +207,7 @@ pub fn update_launcher(crcs: &BTreeMap<String, u32>) -> Result<bool, String> {
    let home = loader
       .parent()
       .ok_or("the loader path has no parent directory")?;
-   let launcher = phoenix_ui_desktop::launcher().ok_or("the Sunbird launcher is not installed")?;
+   let launcher = phoenix_ui_desktop::launcher().ok_or("the Renux Rust Discord launcher is not installed")?;
    let _one = ONE.lock().unwrap_or_else(PoisonError::into_inner);
    replace_launcher(home, &launcher, expected)
 }
@@ -357,11 +358,11 @@ pub fn install_loader(version: &str, update: &Update) -> Result<(), String> {
       return Err(match managed::loader() {
          managed::Loader::Development(Some(path)) => {
             format!(
-               "{} was not installed by the Sunbird launcher, so it is left alone",
+               "{} was not installed by the Renux Rust Discord launcher, so it is left alone",
                path.display()
             )
          },
-         _ => "this loader was not installed by the Sunbird launcher".to_owned(),
+         _ => "this loader was not installed by the Renux Rust Discord launcher".to_owned(),
       });
    };
    let stamp = dest.with_file_name(managed::STAMP);
@@ -471,8 +472,8 @@ mod tests {
          Some("https://assets.sunbird.tools")
       );
       let macos = "#!/bin/sh\nhome='/Users/a/Library/Application \
-                   Support/Sunbird'\ndiscord='/Applications/Discord \
-                   Phoenix.app'\ncopy=\"$home/Sunbird.app\"\n      source=$discord\n";
+                   Support/Renux Rust Discord'\ndiscord='/Applications/Discord \
+                   Phoenix.app'\ncopy=\"$home/Renux Rust Discord.app\"\n      source=$discord\n";
       assert_eq!(
          super::script_value(macos, "discord").as_deref(),
          Some("/Applications/Discord Phoenix.app")

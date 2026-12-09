@@ -92,10 +92,7 @@ fn decode_hex_url(hex: &str) -> Option<String> {
 }
 
 fn unwrap_badge_url(url: &str) -> Option<String> {
-   let pos = url.find(MARKER)?;
-   let rest = &url[pos + MARKER.len()..];
-   let hex = rest.split(['.', '?', '#']).next().unwrap_or(rest);
-   decode_hex_url(hex)
+   decode_hex_url(phoenix_runtime::permissions::badge_hex(url)?)
 }
 
 unsafe fn media_fetch_detour(
@@ -179,5 +176,24 @@ mod tests {
          unwrap_badge_url("https://cdn.discordapp.com/badge-icons/normal.png"),
          None
       );
+   }
+
+   #[test]
+   fn ignores_the_marker_outside_discords_badge_path() {
+      let real = "https://attacker.example/ping.png";
+      let hex = real.bytes().fold(String::new(), |mut hex, b| {
+         let _ = write!(hex, "{b:02x}");
+         hex
+      });
+      for url in [
+         format!(
+            "https://images-ext-1.discordapp.net/external/x/https/attacker.example/badge-icons/\
+             phx_u_{hex}.png"
+         ),
+         format!("https://cdn.discordapp.com.attacker.example/badge-icons/phx_u_{hex}.png"),
+         format!("https://cdn.discordapp.com/attachments/1/badge-icons/phx_u_{hex}.png"),
+      ] {
+         assert_eq!(unwrap_badge_url(&url), None, "{url}");
+      }
    }
 }

@@ -258,6 +258,13 @@ fn write_token_file() {
    }
 }
 
+/// The token requests must carry, once the shell has started. Mobile settings
+/// show it, since phones have no token file a tool on the computer can read.
+#[must_use]
+pub fn token() -> Option<&'static str> {
+   TOKEN.get().map(String::as_str)
+}
+
 /// The dashboard's URL, with the token when one is required.
 #[must_use]
 pub fn dashboard_url() -> String {
@@ -337,6 +344,8 @@ pub fn ensure_started() {
    if !matches!(*state, Shell::Armed) {
       return;
    }
+   // Created before the port opens, so no request is ever served without one.
+   TOKEN.get_or_init(random_token);
    let (listener, addr) = match bind_localhost() {
       Ok(bound) => bound,
       Err(err) => {
@@ -438,7 +447,10 @@ fn handle(mut stream: TcpStream) {
       return;
    }
    let mut cookie = None;
-   if let Some(token) = TOKEN.get() {
+   // Every platform requires the token: on a phone any installed app can reach
+   // loopback, and `/eval` runs JS with the Discord session.
+   {
+      let token = TOKEN.get_or_init(random_token);
       let (given, in_query) = token_given(&req, token);
       if !given {
          let (status, content_type, response) = err("403 Forbidden", "missing debug shell token");

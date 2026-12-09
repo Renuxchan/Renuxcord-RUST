@@ -126,7 +126,7 @@ pub fn entries() -> Vec<Entry> {
       entries.push(Entry {
          name:        phoenix_runtime::debug::COMMAND.to_owned(),
          description: phoenix_runtime::debug::DESCRIPTION.to_owned(),
-         plugin:      "Sunbird".to_owned(),
+         plugin:      "Renux Rust Discord".to_owned(),
          parameters:  Vec::new(),
       });
    }
@@ -216,7 +216,7 @@ fn with_entries(body: Vec<u8>, entries: &[Entry]) -> Vec<u8> {
    };
    let app = App {
       id:          APP_ID.to_string(),
-      name:        "Sunbird",
+      name:        "Renux Rust Discord",
       description: "",
       icon:        None,
       flags:       "0",

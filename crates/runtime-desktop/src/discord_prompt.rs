@@ -41,7 +41,7 @@ use crate::{
 /// notification that asked before kept `discord-update.prompted`, and could
 /// go unseen, so the dialog keeps its own record.
 const PROMPTED: &str = "discord-update.asked";
-const WHERE: &str = "User Settings -> Sunbird -> Updater";
+const WHERE: &str = "User Settings -> RenuxRD -> Updater";
 /// How long a start's dialog waits for Discord's window to draw.
 const WINDOW_WAIT: Duration = Duration::from_secs(60);
 /// How long a dialog stays open unanswered before it counts as closed.
@@ -112,9 +112,9 @@ pub fn follow() {
 /// Offers `distro` unless it or a newer build was offered before. Blocks
 /// until it is answered.
 pub fn offer(distro: &Distro) {
-   let title = format!("Discord update for Sunbird {SUNBIRD}");
+   let title = format!("Discord update for Renux Rust Discord {SUNBIRD}");
    let body = format!(
-      "Discord {} is ready to download ({:.0} MB). Sunbird is tested with this build, and the \
+      "Discord {} is ready to download ({:.0} MB). Renux Rust Discord is tested with this build, and the \
        next restart installs it.",
       distro.version,
       mb(distro.size)
@@ -173,7 +173,7 @@ pub fn changed(state: &State) {
 fn banner(title: &str, body: &str) {
    let notice = Notice {
       duration: None,
-      ..Notice::plain("Sunbird", title, Some(body))
+      ..Notice::plain("Renux Rust Discord", title, Some(body))
    };
    if notices::show(notice).is_none() {
       phoenix_ui_desktop::notify(title, Some(body));

@@ -13,7 +13,10 @@ use std::{
 };
 
 use memchr::memmem;
-use phoenix_runtime::permissions::badge_target;
+use phoenix_runtime::permissions::{
+   badge_hex,
+   badge_target,
+};
 use phoenix_ui_mobile::{
    Op,
    Prop,
@@ -97,7 +100,6 @@ fn restore_originals(ops: &mut [Op]) -> bool {
 /// margins. Unwrapped art keeps the static 120 size so small GIFs are not
 /// scaled up.
 fn unwrap_badge_uris(ops: &mut [Op]) -> bool {
-   const MARKER: &str = "/badge-icons/phx_u_";
    const BADGE_ART: i32 = 120;
    let mut changed = false;
    for op in ops {
@@ -112,11 +114,11 @@ fn unwrap_badge_uris(ops: &mut [Op]) -> bool {
          let Value::Str(uri) = value else {
             continue;
          };
-         let Some(pos) = uri.find(MARKER) else {
+         // Only badge URLs on Discord's CDN: a proxied image keeps its outside
+         // URL's path, so a marker elsewhere would fetch a URL a sender chose.
+         let Some(hex) = badge_hex(uri) else {
             continue;
          };
-         let hex = &uri[pos + MARKER.len()..];
-         let hex = hex.split(['.', '?', '#']).next().unwrap_or(hex);
          if let Some(decoded) = badge_target(hex) {
             *uri = decoded;
             unwrapped = true;

@@ -168,23 +168,6 @@ fn newest_staged(dir: &Path) -> Option<(Vec<u32>, PathBuf)> {
       .max_by(|a, b| a.0.cmp(&b.0))
 }
 
-/// The Discord build this start runs once [`apply`] is done: a newer staged
-/// build, else the installed one. `None` for a developer-picked `manual`
-/// build, or when neither version reads, which the newest loader gets.
-pub fn effective(home: &Path, app: &Path) -> Option<String> {
-   let dir = home.join("discord");
-   if dir.join(MANUAL).is_dir() {
-      return None;
-   }
-   let installed = client(app).and_then(|exe| installed(&exe));
-   let staged = newest_staged(&dir).map(|(version, _)| version);
-   let version = match (installed, staged) {
-      (Some(installed), Some(staged)) => installed.max(staged),
-      (installed, staged) => installed.or(staged)?,
-   };
-   Some(crate::version_info::display(&version))
-}
-
 fn swap(staged: &Path, app: &Path) -> misstep::Result<()> {
    let mut files = Vec::new();
    walk(staged, Path::new(""), &mut files)?;
@@ -226,12 +209,12 @@ fn swap(staged: &Path, app: &Path) -> misstep::Result<()> {
       }
       if !stuck.is_empty() {
          misstep::bail!(
-            "Sunbird couldn't install the Discord update ({err}) or put these files back, so \
+            "Renux Rust Discord couldn't install the Discord update ({err}) or put these files back, so \
              reinstall Discord: {}",
             stuck.join(", ")
          );
       }
-      misstep::bail!("Sunbird couldn't install the Discord update: {err}");
+      misstep::bail!("Renux Rust Discord couldn't install the Discord update: {err}");
    }
    // A helper Discord left running keeps its old copy until it exits.
    for old in moved.into_iter().filter_map(|(_, _, old)| old) {

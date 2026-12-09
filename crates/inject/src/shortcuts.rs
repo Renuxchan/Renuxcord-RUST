@@ -224,14 +224,23 @@ pub fn sync(app: &Path, launcher: &Path, remove: bool) -> misstep::Result<()> {
    let programs = known_folder(&FOLDER_PROGRAMS)?;
    let desktop = known_folder(&FOLDER_DESKTOP)?;
    let links = [
-      (programs.join("Sunbird.lnk"), "", "Discord with Sunbird"),
-      (desktop.join("Sunbird.lnk"), "", "Discord with Sunbird"),
+      (programs.join("Renux Rust Discord.lnk"), "", "Discord with Renux Rust Discord"),
+      (desktop.join("Renux Rust Discord.lnk"), "", "Discord with Renux Rust Discord"),
       (
-         programs.join("Sunbird (access gate only).lnk"),
+         programs.join("Renux Rust Discord (access gate only).lnk"),
          "--no-runtime",
          "Discord past the access gate, without plugins",
       ),
    ];
+   // An upstream Sunbird install's shortcuts start the same launcher path, so
+   // they would duplicate these.
+   for legacy in [
+      programs.join("Sunbird.lnk"),
+      desktop.join("Sunbird.lnk"),
+      programs.join("Sunbird (access gate only).lnk"),
+   ] {
+      let _ = fs::remove_file(legacy);
+   }
    let icon = crate::discord::client(app).unwrap_or_else(|| app.join("Discord.exe"));
    if remove {
       for (lnk, ..) in &links {
@@ -299,7 +308,8 @@ fn links() -> misstep::Result<Vec<PathBuf>> {
       .collect())
 }
 
-/// Shortcuts that may start Discord. Sunbird's own are left out.
+/// Shortcuts that may start Discord. This mod's own, and an upstream Sunbird
+/// install's, are left out.
 fn discord_links() -> misstep::Result<Vec<PathBuf>> {
    Ok(links()?
       .into_iter()
@@ -307,7 +317,7 @@ fn discord_links() -> misstep::Result<Vec<PathBuf>> {
          !path
             .file_name()
             .and_then(OsStr::to_str)
-            .is_some_and(|name| name.starts_with("Sunbird"))
+            .is_some_and(|name| name.starts_with("Renux Rust Discord") || name.starts_with("Sunbird"))
       })
       .collect())
 }

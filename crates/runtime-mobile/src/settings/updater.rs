@@ -111,14 +111,14 @@ fn offer(build: &Build, installed: &str) -> Tree {
       ),
       row(8.0, vec![
          chip(&format!("{size} MB")),
-         chip("Signed by Discord"),
+         chip("SHA-256 pinned"),
          chip("Login kept"),
       ]),
       column(10.0, vec![
-         label("What Sunbird checked", 13.0, 700, Color::Muted.argb()),
-         check("Discord's own signature on every file"),
+         label("What was checked", 13.0, 700, Color::Muted.argb()),
+         check("Sunbird's CI checked Discord's signature before listing it"),
          check("Sunbird's patches and plugin hooks fit this build"),
-         check("Each download matches before it installs"),
+         check("Each download matches its pinned SHA-256 before it installs"),
       ]),
       button(
          &format!("Download and install \u{00B7} {size} MB"),

@@ -1105,11 +1105,9 @@ pub fn on_send(text: String, channel: Option<&str>) -> Option<String> {
    Some(current)
 }
 
-/// Paths whose bodies carry passwords, MFA codes and tokens.
-fn private(path: &str) -> bool {
-   ["/auth/", "/oauth2/"]
-      .iter()
-      .any(|prefix| path.starts_with(prefix))
+/// Requests whose bodies carry passwords, MFA codes and tokens.
+fn private(method: &str, path: &str) -> bool {
+   crate::discord::private_path(method, path)
 }
 
 struct Watch {
@@ -1388,7 +1386,7 @@ fn adds_foreign(plugin: &Shared, before: &[u8], after: &str) -> bool {
 #[must_use]
 pub fn intercept_request(matched: &[u64], method: &str, path: &str, body: &[u8]) -> RequestAction {
    use crate::wasm::bindings::exports::sunbird::plugin::discord_write_handler::RequestVerdict;
-   if private(path) {
+   if private(method, path) {
       return RequestAction::Pass;
    }
    let Some(method_enum) = method_of(method) else {
@@ -1499,7 +1497,7 @@ pub fn intercept_response(
    let Some(method_enum) = method_of(method) else {
       return (status, body);
    };
-   if private(path) {
+   if private(method, path) {
       return (status, body);
    }
    let watches = lock(&WATCHES)

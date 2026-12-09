@@ -375,16 +375,31 @@ fn debug_section() -> Tree {
       switch_row(
          None,
          "Remote debug shell",
-         Some(
-            "Listen on 127.0.0.1:4242 for ADB eval, logs & plugin hot-reload (adb forward \
-             tcp:4242 tcp:4242)",
-         ),
+         Some(remote_shell_note().as_str()),
          phoenix_runtime::remote_shell_enabled(),
          Press::ToggleRemoteShell,
          Press::ToggleRemoteShell,
       ),
    ];
    section("Debug", debug_rows)
+}
+
+/// The debug shell row's subtitle. Every request needs the per-start token, and
+/// a phone has no file the computer's tools can read it from, so it shows here.
+fn remote_shell_note() -> String {
+   match phoenix_runtime::remote::token().filter(|_| phoenix_runtime::remote_shell_enabled()) {
+      Some(token) => {
+         format!(
+            "Listening on 127.0.0.1:4242 (adb forward tcp:4242 tcp:4242). Send the header \
+             X-Sunbird-Token: {token}"
+         )
+      },
+      None => {
+         "Listen on 127.0.0.1:4242 for ADB eval, logs & plugin hot-reload, behind a per-start \
+          token shown here"
+            .to_owned()
+      },
+   }
 }
 
 pub fn install_sections(status: Option<&(String, i64)>, plugins: &[PluginInfo]) -> Vec<Tree> {

@@ -58,7 +58,14 @@ pub fn loader() -> &'static Loader {
       let path = loaded_path()
          .inspect_err(|err| log::warn!("loader path: {err}"))
          .ok();
-      let origin = classify(path, managed_path());
+      let origin = match classify(path, managed_path()) {
+         // Renux Rust Discord is built from source: the site's loaders and
+         // launchers are upstream Sunbird's, which would replace this build and
+         // its fixes, so even the installed copy counts as a local build that
+         // nothing downloads over. Rebuild to update.
+         Loader::Managed(path) => Loader::Development(Some(path)),
+         origin @ Loader::Development(_) => origin,
+      };
       if let Loader::Development(path) = &origin {
          log::info!(
             "development build ({}), loader updates are off",
@@ -130,7 +137,7 @@ fn managed_path() -> Option<PathBuf> {
 #[cfg(target_os = "macos")]
 fn managed_path() -> Option<PathBuf> {
    let home = std::env::var_os("HOME").filter(|dir| !dir.is_empty())?;
-   Some(PathBuf::from(home).join("Library/Application Support/Sunbird/libphoenix.dylib"))
+   Some(PathBuf::from(home).join("Library/Application Support/Renux Rust Discord/libphoenix.dylib"))
 }
 
 /// The file this loader was mapped from.
@@ -236,7 +243,7 @@ impl Kept {
             auto_update: true,
          } => {
             format!(
-               "Sunbird's launcher replaced it with {by} when Discord restarted, the loader the \
+               "Renux Rust Discord's launcher replaced it with {by} when Discord restarted, the loader the \
                 site lists for the {} channel and this Discord build (auto update is on in \
                 launcher.conf)",
                Channel::of_version(by).label()
@@ -247,7 +254,7 @@ impl Kept {
             auto_update: false,
          } => {
             format!(
-               "Sunbird's launcher replaced it with {by} when Discord restarted. Auto update is \
+               "Renux Rust Discord's launcher replaced it with {by} when Discord restarted. Auto update is \
                 off in launcher.conf, so the launcher only does that when the channel there \
                 differs from the installed loader's"
             )
@@ -255,7 +262,7 @@ impl Kept {
          Self::NotLoaded { running } => {
             format!(
                "it is installed, but Discord started with {running}. Quit Discord from the tray \
-                and open Sunbird again"
+                and open Renux Rust Discord again"
             )
          },
       }

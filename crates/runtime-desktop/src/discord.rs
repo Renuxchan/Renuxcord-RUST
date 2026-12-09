@@ -1564,7 +1564,9 @@ pub fn send(
       method: method.to_owned(),
       headers: merged,
       body: (!body.is_empty()).then_some(body),
-      follow_redirects: true,
+      // The session headers carry the account's token, and WinHTTP keeps added
+      // headers across a redirect to another host, so the caller sees the 3xx.
+      follow_redirects: false,
    };
    fetch::send(&request).map_err(|err| {
       DiscordError::Network {

@@ -1295,37 +1295,40 @@ impl Platform for Desktop {
             safe_mode::Reason::Unclean => "Discord crashed or froze twice in a row.",
          };
          phoenix_ui_desktop::notify(
-            "Sunbird safe mode",
+            "Renux Rust Discord safe mode",
             Some(&format!(
                "{why} Plugins are off for this start. Restart Discord to load them again."
             )),
          );
       } else {
          let ready_body = format!(
-            "Open User Settings -> Sunbird, or press {} for DevTools",
+            "Open User Settings -> RenuxRD, or press {} for DevTools",
             phoenix_ui_desktop::DEVTOOLS_SHORTCUT
          );
          if phoenix_runtime::first_time("ready-notice", &ready_body) {
-            phoenix_ui_desktop::notify("Sunbird ready", Some(&ready_body));
+            phoenix_ui_desktop::notify("Renux Rust Discord ready", Some(&ready_body));
          }
       }
       std::thread::spawn(discord_version::check);
-      match phoenix_ui_desktop::claim_links() {
-         Ok(()) | Err(phoenix_ui_desktop::Error::Unsupported) => {},
-         Err(err) => log::info!("discord links stay with Discord: {err}"),
-      }
-      match phoenix_ui_desktop::claim_startup() {
-         Ok(()) | Err(phoenix_ui_desktop::Error::Unsupported) => {},
-         Err(err) => log::info!("discord startup stays with Discord: {err}"),
+      let config = config::load();
+      // Discord's own `discord://` handler and start-at-login entry stay
+      // Discord's unless the user asked for them in settings.
+      if config.take_over_discord {
+         match phoenix_ui_desktop::claim_links() {
+            Ok(()) | Err(phoenix_ui_desktop::Error::Unsupported) => {},
+            Err(err) => log::info!("discord links stay with Discord: {err}"),
+         }
+         match phoenix_ui_desktop::claim_startup() {
+            Ok(()) | Err(phoenix_ui_desktop::Error::Unsupported) => {},
+            Err(err) => log::info!("discord startup stays with Discord: {err}"),
+         }
       }
       // Read before an update this start installs replaces what it compares.
       let _ = managed::applied();
-      let config = config::load();
+      // Only a check that says what changed: plugins install when the user
+      // applies them, and loaders never download over this build.
       if config.auto_update {
-         std::thread::spawn(|| {
-            phoenix_runtime::update::check_and_notify();
-            recovery::refresh_launcher();
-         });
+         std::thread::spawn(phoenix_runtime::update::check_and_notify);
       }
       if !health::snapshot().critical_failures().is_empty() {
          recovery::start();
@@ -1388,29 +1391,29 @@ impl Platform for Desktop {
                   && !loader_is_installed(version)
                {
                   parts.push(format!(
-                     "Sunbird {version} did not apply: {}",
+                     "Renux Rust Discord {version} did not apply: {}",
                      why.describe()
                   ));
                } else {
                   let hint = if loader_is_installed(version) {
                      "restart to apply"
                   } else if recovery::installs_loader() {
-                     "apply in Sunbird Settings"
+                     "apply in Renux Rust Discord Settings"
                   } else {
                      "restart to update"
                   };
-                  parts.push(format!("Sunbird {version} ({hint})"));
+                  parts.push(format!("Renux Rust Discord {version} ({hint})"));
                }
             }
             if !update.plugins.is_empty() {
                parts.push(format!("plugins: {}", update.plugins.join(", ")));
             }
             let body = if parts.is_empty() {
-               "Open Settings -> Sunbird".to_owned()
+               "Open Settings -> RenuxRD".to_owned()
             } else {
                parts.join(" · ")
             };
-            phoenix_ui_desktop::notify("Sunbird update available", Some(&body));
+            phoenix_ui_desktop::notify("Renux Rust Discord update available", Some(&body));
          },
          Notice::PluginsUpdated(names) if !names.is_empty() => {
             let body = format!("Reloaded: {}", names.join(", "));
@@ -1584,7 +1587,7 @@ impl Platform for Desktop {
          ("Patches", patches),
       ];
       if config::load().developer_mode {
-         info.push(("Sunbird developer mode", "on".to_owned()));
+         info.push(("Renux Rust Discord developer mode", "on".to_owned()));
       }
       info
    }
@@ -1610,7 +1613,7 @@ impl Platform for Desktop {
             }
          })
          .collect();
-      let title = title.unwrap_or("Sunbird").to_owned();
+      let title = title.unwrap_or("Renux Rust Discord").to_owned();
       let picked = modal::ask(title, body, items, Duration::from_secs(600));
       Ok(u32::try_from(picked).ok())
    }
@@ -1893,7 +1896,7 @@ fn dialog(body: &[u8], sheet: bool) -> remote::Reply {
          },
       );
    }
-   let title = request.title.unwrap_or_else(|| "Sunbird".to_owned());
+   let title = request.title.unwrap_or_else(|| "Renux Rust Discord".to_owned());
    let index = modal::ask(title, content, options, Duration::from_secs(120));
    remote::ok_json(&DialogAnswer { index })
 }
@@ -1936,12 +1939,12 @@ fn update_is_staged(update: &phoenix_runtime::update::Update) -> bool {
 }
 
 fn restart_after_update() {
-   let Some(slot) = phoenix_runtime::update::begin("Restarting Sunbird...") else {
+   let Some(slot) = phoenix_runtime::update::begin("Restarting Renux Rust Discord...") else {
       return;
    };
    std::thread::spawn(move || {
       if let Err(err) = recovery::restart() {
-         let msg = format!("Couldn't restart Sunbird: {err}");
+         let msg = format!("Couldn't restart Renux Rust Discord: {err}");
          slot.finish(Some(msg.clone()));
          phoenix_ui_desktop::toast(&msg);
       }
@@ -1955,12 +1958,12 @@ fn install_update(
 ) -> Result<String, String> {
    use phoenix_runtime::update;
 
-   let ready = format!("Updated to Sunbird {version}. Restart Sunbird to apply.");
+   let ready = format!("Updated to Renux Rust Discord {version}. Restart Renux Rust Discord to apply.");
    if update_is_staged(update) {
       return Ok(ready);
    }
    if !loader_is_installed(version) {
-      slot.step(format!("Downloading Sunbird {version}..."));
+      slot.step(format!("Downloading Renux Rust Discord {version}..."));
       recovery::install_loader(version, update)?;
       *INSTALLED_UPDATE
          .lock()
@@ -1992,8 +1995,8 @@ fn install_update(
       ready
    } else {
       format!(
-         "Updated loader to Sunbird {version}, but failed to stage {} plugin(s) ({}). Restart \
-          Sunbird to apply.",
+         "Updated loader to Renux Rust Discord {version}, but failed to stage {} plugin(s) ({}). Restart \
+          Renux Rust Discord to apply.",
          failed_plugins.len(),
          failed_plugins.join("; ")
       )

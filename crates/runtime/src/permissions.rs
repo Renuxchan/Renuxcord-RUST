@@ -172,6 +172,22 @@ fn discord_host(host: &str) -> bool {
 /// spells, so a badge path counts as that URL.
 const BADGE: &str = "phx_u_";
 
+/// Hosts Phoenix builds badge icon URLs on.
+const BADGE_HOSTS: [&str; 2] = ["cdn.discordapp.com", "cdn.discord.com"];
+
+/// The hex of a badge icon URL on Discord's CDN, `None` for any other URL.
+/// The media proxy keeps an outside image's path, so a marker found anywhere
+/// in a URL would let a message make the client fetch a URL its sender chose.
+#[must_use]
+pub fn badge_hex(url: &str) -> Option<&str> {
+   let rest = url.strip_prefix("https://")?;
+   let path = BADGE_HOSTS
+      .iter()
+      .find_map(|host| rest.strip_prefix(host))?;
+   let hex = path.strip_prefix("/badge-icons/")?.strip_prefix(BADGE)?;
+   hex.split(['.', '?', '#']).next()
+}
+
 /// The `https://` URL `hex` spells.
 #[must_use]
 pub fn badge_target(hex: &str) -> Option<String> {

@@ -306,10 +306,10 @@ impl LoaderUpdates {
          return None;
       };
       Some(path.as_ref().map_or_else(
-         || "Development build: loader updates are off".to_owned(),
+         || "Built from source: loader updates are off, rebuild to update".to_owned(),
          |path| {
             format!(
-               "Development build ({}): loader updates are off",
+               "Built from source ({}): loader updates are off, rebuild to update",
                path.display()
             )
          },
@@ -369,7 +369,7 @@ impl Site {
 
    pub(crate) fn selected(&self, name: &str) -> Result<crate::Code, String> {
       if outdated(&self.loader) {
-         return Err(format!("update Sunbird to {} first", self.loader));
+         return Err(format!("update Renux Rust Discord to {} first", self.loader));
       }
       if let Some(&crc) = self.wasm_plugins.get(name) {
          download_component(name, Some(crc)).map(crate::Code::Wasm)
@@ -731,7 +731,7 @@ fn needs_newer_loader(name: &str, wasm: bool, crc: u32) -> bool {
          let newer = min.as_deref().is_some_and(outdated);
          if newer {
             log::info!(
-               "{name}'s update needs Sunbird {min:?}, held back on this development build"
+               "{name}'s update needs Renux Rust Discord {min:?}, held back on this development build"
             );
          }
          newer
@@ -847,22 +847,14 @@ fn announce(update: &Update) {
    }
 }
 
-/// [`check`] on this thread, for callers with more to do once it answers.
+/// [`check`] on this thread, for callers with more to do once it answers. It
+/// only tells: nothing installs until the user applies the update, so a plugin
+/// never gains a permission at launch without being asked.
 pub fn check_and_notify() {
    let Ok(Some(update)) = query_logged() else {
       return;
    };
-   let restored = restore_permissions(&update);
-   if !restored.is_empty() {
-      log::info!("restored permissions of {restored:?}");
-      forget_updated(&restored);
-      if let Some(platform) = crate::platform() {
-         platform.notify(Notice::PluginsUpdated(&restored));
-      }
-   }
-   if let Some(update) = found() {
-      announce(&update);
-   }
+   announce(&update);
 }
 
 /// Checks the site on demand for a user click, updating status and showing a
@@ -883,8 +875,8 @@ pub fn check_now() {
             let (line, toast) = loader_updates().development_note().map_or_else(
                || {
                   (
-                     format!("Sunbird {VERSION} is up to date."),
-                     "Sunbird is up to date",
+                     format!("Renux Rust Discord {VERSION} is up to date."),
+                     "Renux Rust Discord is up to date",
                   )
                },
                |note| {
@@ -926,7 +918,7 @@ pub fn apply() {
       let Some(update) = update else {
          log::info!("update apply: up to date ({VERSION})");
          drop(slot);
-         crate::toast("Sunbird is up to date");
+         crate::toast("Renux Rust Discord is up to date");
          return;
       };
       // The site's plugins are built against its loader and can call API this
@@ -939,7 +931,7 @@ pub fn apply() {
             return;
          }
          let msg = format!(
-            "Sunbird {version} is available, {}.",
+            "Renux Rust Discord {version} is available, {}.",
             platform.loader_update_hint()
          );
          slot.finish(Some(msg.clone()));
@@ -1014,43 +1006,6 @@ fn forget_updated(updated: &[String]) {
    }
 }
 
-/// Copies from before the `@permissions` line load with no permissions, so an
-/// update that declares some installs at launch instead of waiting for a tap.
-fn restore_permissions(update: &Update) -> Vec<String> {
-   if update.loader.is_some() {
-      return Vec::new();
-   }
-   let declares = |source: &str| {
-      source
-         .parse::<Permissions>()
-         .is_ok_and(|permissions| !permissions.declared().is_empty())
-   };
-   let mut restored = Vec::new();
-   for name in update
-      .plugins
-      .iter()
-      .filter(|name| !update.wasm.contains(*name) && !update.origins.contains_key(*name))
-   {
-      if crate::source(name).is_none_or(|source| declares(&source)) {
-         continue;
-      }
-      let installed =
-         download_plugin(name, update.plugin_crcs.get(name).copied()).and_then(|source| {
-            if !declares(&source) {
-               return Ok(false);
-            }
-            install_update(name, Fetched::Js(source), |_| false)
-               .map(|outcome| matches!(outcome, Outcome::Installed))
-         });
-      match installed {
-         Ok(true) => restored.push(name.clone()),
-         Ok(false) => {},
-         Err(err) => log::error!("restoring {name}'s permissions failed: {err}"),
-      }
-   }
-   restored
-}
-
 /// A plugin as the site ships it.
 enum Fetched {
    Js(String),
@@ -1086,7 +1041,7 @@ fn install_update(
       && let Some(min) = crate::Header::from(source.as_str()).min_sunbird
       && outdated(&min)
    {
-      return Err(format!("needs Sunbird {min}, update Sunbird first"));
+      return Err(format!("needs Renux Rust Discord {min}, update Renux Rust Discord first"));
    }
    let adds = vet(name, &fetched)?;
    if !adds.is_empty() && !allow(&adds) {
@@ -1119,9 +1074,9 @@ fn vet(name: &str, fetched: &Fetched) -> Result<Vec<Permission>, String> {
 }
 
 /// What an update declares past the running copy and the bundled one, since
-/// the user agreed only to what those reach. A running JS copy that declares
-/// nothing was installed before the `@permissions` line, so its update takes
-/// what it declares.
+/// the user agreed only to what those reach. A running copy that declares
+/// nothing runs with nothing, so every permission its update declares is new
+/// and asks first.
 fn same_reach(name: &str, newer: &Permissions) -> Vec<Permission> {
    let Some(current) = crate::reach(name) else {
       return Vec::new();
@@ -1131,9 +1086,6 @@ fn same_reach(name: &str, newer: &Permissions) -> Vec<Permission> {
          .parse::<Permissions>()
          .unwrap_or_else(|_| Permissions::Declared(BTreeSet::new()))
    };
-   if current.declared().is_empty() && !crate::runs_wasm(name) {
-      return Vec::new();
-   }
    let mut added = current.widened(newer);
    if let Some(bundled) = crate::bundled_source(name) {
       let past_bundled = parse(&bundled).widened(newer);
@@ -1647,7 +1599,7 @@ mod tests {
          LoaderUpdates::Development(None)
             .development_note()
             .as_deref(),
-         Some("Development build: loader updates are off")
+         Some("Built from source: loader updates are off, rebuild to update")
       );
       let note = LoaderUpdates::Development(Some(PathBuf::from("/src/target/libphoenix.so")))
          .development_note()

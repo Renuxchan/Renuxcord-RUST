@@ -556,7 +556,7 @@ fn fetch_pinned_entry() -> Result<Option<ManifestEntry>, String> {
       return Ok(None);
    };
    Ok(Some(ManifestEntry {
-      label:   format!("Pinned {} (Sunbird supported)", distro.version),
+      label:   format!("Pinned {} (Renux Rust Discord supported)", distro.version),
       channel: "pinned".to_owned(),
       version: distro.version,
       url:     distro.url,
@@ -733,7 +733,17 @@ fn allowed_url(url: &str) -> bool {
    let Some((host, path)) = rest.split_once('/') else {
       return false;
    };
-   host.ends_with(".dl2.discordapp.net") && path.starts_with("distro/phoenix/")
+   // Only a plain host name counts: `evil.example?x.dl2.discordapp.net/...`
+   // also ends with the suffix, but an HTTP client connects to evil.example.
+   let plain = !host.is_empty()
+      && host
+         .bytes()
+         .all(|byte| byte.is_ascii_lowercase() || byte.is_ascii_digit() || matches!(byte, b'.' | b'-'));
+   plain
+      && host
+         .strip_suffix(".dl2.discordapp.net")
+         .is_some_and(|label| !label.is_empty() && !label.ends_with('.'))
+      && path.starts_with("distro/phoenix/")
 }
 
 pub fn cancel() {
@@ -764,7 +774,7 @@ fn staging() -> Result<PathBuf, String> {
 #[cfg(target_os = "linux")]
 fn staging() -> Result<PathBuf, String> {
    let root = managed_root()
-      .ok_or("Sunbird can only update a Discord installed with install-discord.sh")?;
+      .ok_or("Renux Rust Discord can only update a Discord installed with install-discord.sh")?;
    let mut dir = root.into_os_string();
    dir.push(".update");
    Ok(PathBuf::from(dir))
@@ -944,7 +954,7 @@ pub fn describe(state: &State) -> (String, Option<f32>) {
    match state {
       State::Unchecked | State::Checking => {
          (
-            "Checking for the Discord build Sunbird supports...".to_owned(),
+            "Checking for the Discord build Renux Rust Discord supports...".to_owned(),
             None,
          )
       },
@@ -954,7 +964,7 @@ pub fn describe(state: &State) -> (String, Option<f32>) {
       State::Unmanaged => {
          (
             format!(
-               "{summary} Sunbird updates Discord when it was installed with `curl -fsSL \
+               "{summary} Renux Rust Discord updates Discord when it was installed with `curl -fsSL \
                 https://assets.sunbird.tools/plugins/install-discord.sh | sh`. An AppImage \
                 can't be updated in place."
             )
@@ -1094,5 +1104,14 @@ mod tests {
          "https://example.com/distro/phoenix/canary/win/x64/2.0.100809/full.distro"
       ));
       assert!(!allowed_url("https://canary.dl2.discordapp.net/other/file"));
+      for smuggled in [
+         "https://evil.example?x.dl2.discordapp.net/distro/phoenix/win/x64/1/full.distro",
+         "https://evil.example#x.dl2.discordapp.net/distro/phoenix/win/x64/1/full.distro",
+         "https://user@x.dl2.discordapp.net/distro/phoenix/win/x64/1/full.distro",
+         "https://x.dl2.discordapp.net:8443/distro/phoenix/win/x64/1/full.distro",
+         "https://.dl2.discordapp.net/distro/phoenix/win/x64/1/full.distro",
+      ] {
+         assert!(!allowed_url(smuggled), "{smuggled}");
+      }
    }
 }

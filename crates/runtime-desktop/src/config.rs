@@ -20,11 +20,13 @@ use phoenix_ui_desktop::Autostart;
 pub struct LauncherConfig {
    /// The first-launch modal was answered or dismissed.
    pub onboarded:          bool,
-   /// The OS starts Sunbird's launcher at login.
+   /// The OS starts the launcher at login. Off until the user turns it on.
    pub auto_start:         bool,
    /// Windows opens Discord in the tray at login.
    pub start_minimized:    bool,
-   /// The launcher downloads a newer loader before each start.
+   /// Each start checks the site for plugin updates and says so. Nothing
+   /// installs until the user applies it, and loaders never update in this
+   /// build. Off until the user turns it on.
    pub auto_update:        bool,
    /// The loader rewrites `build_expiry`'s state so the build never reads
    /// as expired. On by default; an alpha install outlives its build stamp.
@@ -32,8 +34,12 @@ pub struct LauncherConfig {
    /// Unlocks unsupported developer tools (like installing any Discord build
    /// from manifests on Windows) and marks `/debug` reports accordingly.
    pub developer_mode:     bool,
-   /// Where the launcher fetches the loader from on its next start, which
-   /// the runtime's update checks follow from then on.
+   /// Points Discord's own shortcuts, `discord://` links and its start-at-login
+   /// entry at the launcher, and keeps them there. Off until the user turns it
+   /// on, so Discord's own entries stay Discord's.
+   pub take_over_discord:  bool,
+   /// Which channel the plugin catalog and its update checks follow. This
+   /// build never downloads loaders from either.
    pub channel:            Channel,
 }
 
@@ -41,11 +47,12 @@ impl Default for LauncherConfig {
    fn default() -> Self {
       Self {
          onboarded:          false,
-         auto_start:         true,
+         auto_start:         false,
          start_minimized:    false,
-         auto_update:        true,
+         auto_update:        false,
          patch_build_expiry: true,
          developer_mode:     false,
+         take_over_discord:  false,
          channel:            Channel::Stable,
       }
    }
@@ -76,6 +83,7 @@ impl LauncherConfig {
             "auto_update" => config.auto_update = value,
             "patch_build_expiry" => config.patch_build_expiry = value,
             "developer_mode" => config.developer_mode = value,
+            "take_over_discord" => config.take_over_discord = value,
             _ => {},
          }
       }
@@ -85,13 +93,14 @@ impl LauncherConfig {
    #[must_use]
    pub fn render(self) -> String {
       let mut text = format!(
-         "onboarded={}\nauto_start={}\nstart_minimized={}\nauto_update={}\npatch_build_expiry={}\ndeveloper_mode={}\n",
+         "onboarded={}\nauto_start={}\nstart_minimized={}\nauto_update={}\npatch_build_expiry={}\ndeveloper_mode={}\ntake_over_discord={}\n",
          self.onboarded,
          self.auto_start,
          self.start_minimized,
          self.auto_update,
          self.patch_build_expiry,
-         self.developer_mode
+         self.developer_mode,
+         self.take_over_discord
       );
       text.push_str("channel=");
       text.push_str(self.channel.name());
@@ -196,7 +205,7 @@ pub fn save_channel(channel: Channel) -> Result<(), String> {
 pub fn save_or_report() {
    if let Err(err) = save() {
       log::warn!("launcher.conf: {err}");
-      phoenix_ui_desktop::toast(&format!("Could not save Sunbird's startup settings: {err}"));
+      phoenix_ui_desktop::toast(&format!("Could not save Renux Rust Discord's startup settings: {err}"));
    }
 }
 
@@ -213,11 +222,12 @@ mod tests {
       let defaults = LauncherConfig::default();
       assert!(
          !defaults.onboarded
-            && defaults.auto_start
+            && !defaults.auto_start
             && !defaults.start_minimized
-            && defaults.auto_update
+            && !defaults.auto_update
             && defaults.patch_build_expiry
             && !defaults.developer_mode
+            && !defaults.take_over_discord
             && defaults.channel == Channel::Stable
       );
    }
@@ -226,19 +236,20 @@ mod tests {
    fn round_trips_and_skips_junk() {
       let config = LauncherConfig {
          onboarded:          true,
-         auto_start:         false,
+         auto_start:         true,
          start_minimized:    true,
-         auto_update:        false,
+         auto_update:        true,
          patch_build_expiry: false,
          developer_mode:     true,
+         take_over_discord:  true,
          channel:            Channel::Prerelease,
       };
       assert_eq!(LauncherConfig::parse(&config.render()), config);
       let parsed = LauncherConfig::parse(
-         "# comment\r\nauto_update = false\r\nonboarded=yes\nother=true\nauto_start\n",
+         "# comment\r\nauto_update = true\r\nonboarded=yes\nother=true\nauto_start\n",
       );
       assert_eq!(parsed, LauncherConfig {
-         auto_update: false,
+         auto_update: true,
          ..LauncherConfig::default()
       });
       assert_eq!(

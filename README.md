@@ -1,3 +1,28 @@
+# Renux Rust Discord
+
+A security-hardened fork of [Sunbird](https://github.com/sunbird-tools/sunbird) that you build and run yourself. It keeps upstream's plugins and features. The `main` branch mirrors upstream, and this branch, `renux-rust-discord`, holds the changes below.
+
+**What this fork changes**
+
+- No code is ever downloaded over your build. The Windows launcher installs only the `phoenix.dll` built next to it. It never replaces itself or the DLL from sunbird.tools or GitHub, and the runtime never offers upstream loaders. To update, pull and build again.
+- Plugin interceptors, JS or wasm, never see login, OAuth, MFA or password-change requests, so a plugin can't read your password, 2FA codes or a new token.
+- A plugin update that adds permissions always asks first. That includes plugins that declared none, which upstream updated silently at startup.
+- The debug shell always requires its per-start token. On phones it used to accept any local app.
+- Auto-start, plugin update checks and taking over Discord's own shortcuts, `discord://` links and startup entry are all off until you turn them on in Settings.
+- Discord update downloads must come from a plain `*.dl2.discordapp.net` host, so a crafted URL can't slip past the check.
+- Badge images are only unwrapped from Discord's own CDN badge path, so a message can't make you fetch a URL its sender chose and leak your IP address.
+- Requests sent with your Discord session never follow a redirect, so the token can't be forwarded to another host.
+
+**Build on Windows** (needs Rust, Visual Studio's C++ tools and LLVM's `clang-cl` on `PATH`):
+
+```powershell
+cargo build --release -p phoenix-loader -p phoenix-inject
+```
+
+Then run `target\release\phoenix-inject.exe` once from that folder, with `phoenix.dll` beside it. It installs both to `%LOCALAPPDATA%\Sunbird` and adds "Renux Rust Discord" shortcuts. Remove everything with `%LOCALAPPDATA%\Sunbird\sunbird.exe --uninstall`.
+
+Still true of this fork: it bypasses Discord's access gate and client checks, which is against Discord's terms. The Android patcher still signs with the public key in `crates/patcher/keys/`. The upstream README follows.
+
 <div align="center">
 
 <picture>
