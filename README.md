@@ -20,7 +20,7 @@ Renuxcord RUST brings plugins, themes and quality-of-life fixes to Discord Phoen
 
 Discord Phoenix isn't on Discord's download page yet, so the setup gets it for you. It downloads the build Renuxcord RUST is tested with straight from Discord's own servers (`*.dl2.discordapp.net`), checks the download's size and SHA-256 against the pin in [`web/discord.json`](web/discord.json), and installs it to `%LOCALAPPDATA%\Programs\Discord Phoenix`. Renuxcord RUST itself is inside the setup, so nothing else is downloaded. It goes to `%LOCALAPPDATA%\RenuxcordRUST`, with a Start menu shortcut and an optional desktop one. No admin rights are needed.
 
-Open Discord with the **Renuxcord RUST** shortcut, then open **Settings › Renuxcord RUST** to install plugins from the catalog, turn them on and change their settings. `Ctrl+Shift+X` opens the developer tools. **Renuxcord RUST (access gate only)** starts Discord without plugins, in case an update breaks one.
+Open Discord with the **Renuxcord RUST** shortcut, then open **Settings › Renuxcord RUST** to install plugins from the catalog, turn them on and change their settings. `Ctrl+Shift+X` opens the developer tools. The setup also points Discord Phoenix's own shortcuts at Renuxcord RUST, so they open it too (untick **Open Discord Phoenix's own shortcuts with Renuxcord RUST too** to keep them as they are). **Renuxcord RUST (troubleshooting, no plugins)** starts Discord without plugins, in case an update breaks one.
 
 Only want Discord Phoenix? **[DiscordPhoenix-Setup.exe](https://github.com/Renuxchan/Renuxcord-RUST/releases/latest/download/DiscordPhoenix-Setup.exe)** is a small unofficial installer that installs just Discord Phoenix the same way, with a Start menu shortcut and an entry in **Settings › Apps** to uninstall it. It isn't made by Discord, and on its own Phoenix only opens for accounts in Discord's alpha.
 
@@ -42,7 +42,7 @@ Client mods are against Discord's Terms of Service, and Renuxcord RUST also open
 - Plugins never see login, OAuth, two-factor or password-change requests, so a plugin can't read your password, codes or a new token.
 - A plugin update that wants more permissions always asks first, including plugins that declared none.
 - The debug shell always needs its per-start token, so other apps on your PC can't use it.
-- Start at login, plugin update checks, and taking over Discord's own shortcuts, `discord://` links and startup entry are all off until you turn them on.
+- Start at login and plugin update checks are off until you turn them on. The setup asks before pointing Discord Phoenix's own shortcuts, `discord://` links and startup entry at Renuxcord RUST, and it only ever touches the ones that start Discord Phoenix, never your regular Discord's.
 - Discord downloads must come from a plain `*.dl2.discordapp.net` host and match their pinned size and SHA-256.
 - Badge images are only taken from Discord's own CDN path, so a message can't make you load a URL its sender chose and leak your IP address.
 - Requests made with your Discord session never follow a redirect, so your token can't be sent to another host.

@@ -36,7 +36,7 @@ pub struct LauncherConfig {
    pub developer_mode:     bool,
    /// Points Discord's own shortcuts, `discord://` links and its start-at-login
    /// entry at the launcher, and keeps them there. Off until the user turns it
-   /// on, so Discord's own entries stay Discord's.
+   /// on, here or in the setup, so Discord's own entries stay Discord's.
    pub take_over_discord:  bool,
    /// Which channel the plugin catalog and its update checks follow. This
    /// build never downloads loaders from either.

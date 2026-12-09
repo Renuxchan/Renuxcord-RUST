@@ -41,6 +41,7 @@ namespace RenuxcordRust.Installer
         public const string Name = "Discord Phoenix";
         public const string Title = "Discord Phoenix Setup";
         public const string Site = "https://renuxchan.github.io/Renuxcord-RUST/";
+        public const string LogFile = "DiscordPhoenix-Setup.log";
         public const string UninstallKey = @"Software\Microsoft\Windows\CurrentVersion\Uninstall\RenuxcordRUST-DiscordPhoenix";
     }
 
@@ -114,9 +115,14 @@ namespace RenuxcordRust.Installer
 
             Directory.CreateDirectory(SetupDir);
             if (!string.Equals(Self, SetupCopy, StringComparison.OrdinalIgnoreCase)) File.Copy(Self, SetupCopy, true);
-            Shortcut.Make(StartLink, exe, "", Phoenix.Dir, "Discord's new native app", exe);
-            if (desktop) Shortcut.Make(DesktopLink, exe, "", Phoenix.Dir, "Discord's new native app", exe);
-            else if (Shortcut.PointsInto(DesktopLink, Phoenix.Dir)) Files.TryDelete(DesktopLink);
+            // With Renuxcord RUST routing Discord's own shortcuts, these start it too, as the launcher would
+            // point them on its next start anyway.
+            bool through = Renuxcord.Installed && Renuxcord.TakesOver(Renuxcord.Conf);
+            string target = through ? Renuxcord.Launcher : exe;
+            string workingDir = through ? Renuxcord.Dir : Phoenix.Dir;
+            Shortcut.MakeVerified(StartLink, target, "", workingDir, "Discord's new native app", exe);
+            if (desktop) Shortcut.MakeVerified(DesktopLink, target, "", workingDir, "Discord's new native app", exe);
+            else if (Ours(DesktopLink)) Files.TryDelete(DesktopLink);
             log(desktop ? "Added Start menu and desktop shortcuts" : "Added a Start menu shortcut");
             Register(exe);
             log("Added Discord Phoenix to Apps & features");
@@ -142,15 +148,24 @@ namespace RenuxcordRust.Installer
             }
         }
 
+        // Through Renuxcord RUST when it is installed, which also offers to restart a Discord running without it.
         public static void Start(Action<string> log)
         {
-            string exe = Phoenix.Executable(Phoenix.Dir);
+            string exe = Renuxcord.Installed ? Renuxcord.Launcher : Phoenix.Executable(Phoenix.Dir);
             if (exe == null) return;
-            log("Starting Discord Phoenix...");
+            log(Renuxcord.Installed ? "Starting Discord Phoenix with Renuxcord RUST..." : "Starting Discord Phoenix...");
             var start = new ProcessStartInfo(exe);
             start.UseShellExecute = false;
-            start.WorkingDirectory = Phoenix.Dir;
+            start.WorkingDirectory = Renuxcord.Installed ? Renuxcord.Dir : Phoenix.Dir;
             Process.Start(start);
+        }
+
+        // This installer's "Discord Phoenix" shortcuts start Phoenix, or Renuxcord RUST once it routes them.
+        static bool Ours(string link)
+        {
+            if (Shortcut.PointsInto(link, Phoenix.Dir)) return true;
+            string target = Shortcut.Target(link);
+            return target != null && string.Equals(target, Renuxcord.Launcher, StringComparison.OrdinalIgnoreCase);
         }
 
         // Removes the Phoenix this installer made, its shortcuts and Apps & features entry, and says
@@ -161,7 +176,7 @@ namespace RenuxcordRust.Installer
             if (Phoenix.Running()) throw new Exception("Close Discord Phoenix first, then try again");
             foreach (string link in new[] { StartLink, DesktopLink })
             {
-                if (Shortcut.PointsInto(link, Phoenix.Dir)) Files.TryDelete(link);
+                if (Ours(link)) Files.TryDelete(link);
             }
             bool ours = File.Exists(Path.Combine(Phoenix.Dir, Phoenix.Marker));
             if (ours)
@@ -262,7 +277,14 @@ namespace RenuxcordRust.Installer
             aboutLabel.LinkClicked += delegate { Process.Start(Config.Site); };
 
             desktopBox = new CheckBox { Text = "Desktop shortcut", Checked = true, AutoSize = true, Location = new Point(28, 252), ForeColor = Theme.Text1 };
-            startBox = new CheckBox { Text = "Start Discord Phoenix when done", Checked = true, AutoSize = true, Location = new Point(200, 252), ForeColor = Theme.Text1 };
+            startBox = new CheckBox
+            {
+                Text = Renuxcord.Installed ? "Start Discord Phoenix with Renuxcord RUST when done" : "Start Discord Phoenix when done",
+                Checked = true,
+                AutoSize = true,
+                Location = new Point(200, 252),
+                ForeColor = Theme.Text1
+            };
 
             installButton = Theme.MakeButton("Install", Theme.Accent, new Point(28, 288), 190);
             installButton.ForeColor = Theme.Ink;
@@ -333,6 +355,7 @@ namespace RenuxcordRust.Installer
                 return;
             }
             logBox.AppendText(line + Environment.NewLine);
+            Files.AppendLog(Config.LogFile, line);
         }
 
         void ShowProgress(int percent)
@@ -424,7 +447,11 @@ namespace RenuxcordRust.Installer
         static int RunCli(string[] args)
         {
             AttachConsole(-1);
-            Action<string> log = Console.WriteLine;
+            Action<string> log = delegate (string line)
+            {
+                Console.WriteLine(line);
+                Files.AppendLog(Config.LogFile, line);
+            };
             Console.WriteLine();
             try
             {
@@ -469,7 +496,11 @@ namespace RenuxcordRust.Installer
 
             bool dialogs = !console && !quiet;
             if (dialogs) Application.EnableVisualStyles();
-            Action<string> log = console ? (Action<string>)Console.WriteLine : delegate (string line) { };
+            Action<string> log = delegate (string line)
+            {
+                if (console) Console.WriteLine(line);
+                Files.AppendLog(Config.LogFile, line);
+            };
             if (console) Console.WriteLine();
             try
             {

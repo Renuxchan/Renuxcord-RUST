@@ -50,6 +50,10 @@ const SHELL_LINK: Guid = Guid::new(0x0002_1401_0000_0000_C000_0000_0000_0046);
 const ISHELL_LINK_W: Guid = Guid::new(0x0002_14F9_0000_0000_C000_0000_0000_0046);
 const IPERSIST_FILE: Guid = Guid::new(0x0000_010B_0000_0000_C000_0000_0000_0046);
 
+/// The Start Menu shortcut that starts Discord without plugins.
+/// `installer/RenuxcordRustInstaller.cs` makes the same one.
+const GATE_ONLY_LINK: &str = "Renuxcord RUST (troubleshooting, no plugins).lnk";
+
 const APARTMENT_THREADED: u32 = 2;
 const INPROC_SERVER: u32 = 1;
 /// `MAX_PATH`, which `GetPath` and `GetIconLocation` truncate to.
@@ -217,9 +221,10 @@ fn create(
    )
 }
 
-/// The Start Menu and Desktop shortcuts, and a Start Menu one for access gate
-/// only, for when the runtime crashes on a Discord build it doesn't know yet.
-/// Adds them when missing, or removes them.
+/// The Start Menu and Desktop shortcuts, and a Start Menu one that starts
+/// Discord past the access gate without plugins, for when the runtime crashes
+/// on a Discord build it doesn't know yet. Adds them when missing, or removes
+/// them.
 pub fn sync(app: &Path, launcher: &Path, remove: bool) -> misstep::Result<()> {
    let programs = known_folder(&FOLDER_PROGRAMS)?;
    let desktop = known_folder(&FOLDER_DESKTOP)?;
@@ -227,17 +232,19 @@ pub fn sync(app: &Path, launcher: &Path, remove: bool) -> misstep::Result<()> {
       (programs.join("Renuxcord RUST.lnk"), "", "Discord with Renuxcord RUST"),
       (desktop.join("Renuxcord RUST.lnk"), "", "Discord with Renuxcord RUST"),
       (
-         programs.join("Renuxcord RUST (access gate only).lnk"),
+         programs.join(GATE_ONLY_LINK),
          "--no-runtime",
          "Discord past the access gate, without plugins",
       ),
    ];
-   // Shortcuts from the earlier Renux Rust Discord name start the same launcher
-   // path, so they would duplicate these.
+   // Shortcuts under earlier names start the same launcher path, so they would
+   // duplicate these. The troubleshooting one was "(access gate only)", which
+   // read like the normal way in.
    for legacy in [
       programs.join("Renux Rust Discord.lnk"),
       desktop.join("Renux Rust Discord.lnk"),
       programs.join("Renux Rust Discord (access gate only).lnk"),
+      programs.join("Renuxcord RUST (access gate only).lnk"),
    ] {
       let _ = fs::remove_file(legacy);
    }

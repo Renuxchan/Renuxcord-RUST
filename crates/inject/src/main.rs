@@ -145,8 +145,7 @@ mod windows {
       fn CreateToolhelp32Snapshot(flags: u32, process_id: u32) -> Handle;
       fn Process32FirstW(snapshot: Handle, entry: *mut c_void) -> i32;
       fn Process32NextW(snapshot: Handle, entry: *mut c_void) -> i32;
-      fn Module32FirstW(snapshot: Handle, entry: *mut c_void) -> i32;
-      fn Module32NextW(snapshot: Handle, entry: *mut c_void) -> i32;
+      fn OpenMutexW(access: u32, inherit: i32, name: *const u16) -> Handle;
       fn OpenProcess(access: u32, inherit: i32, process_id: u32) -> Handle;
       fn QueryFullProcessImageNameW(
          process: Handle,
@@ -214,7 +213,6 @@ mod windows {
    }
 
    const SNAPSHOT_PROCESSES: u32 = 0x2;
-   const SNAPSHOT_MODULES: u32 = 0x8 | 0x10;
    /// `TERMINATE | QUERY_LIMITED_INFORMATION | SYNCHRONIZE`.
    const PROCESS_ACCESS: u32 = 0x0010_1001;
 
@@ -276,27 +274,26 @@ mod windows {
       found
    }
 
-   /// Whether process `pid` has a module named `dll` loaded.
-   fn has_module(pid: u32, dll: &OsStr) -> bool {
-      // SAFETY: a module snapshot of one process.
-      let snapshot = unsafe { CreateToolhelp32Snapshot(SNAPSHOT_MODULES, pid) };
-      if snapshot as isize == -1 {
+   /// The named mutex `crates/loader` holds in a Discord that runs the plugin
+   /// runtime.
+   fn runtime_mutex(pid: u32) -> String {
+      format!(r"Local\RenuxcordRUST.Runtime.{pid}")
+   }
+
+   /// Whether Discord process `pid` runs the plugin runtime. One started for
+   /// the access gate only, or by an older Renuxcord RUST, has phoenix.dll
+   /// loaded without the mark.
+   fn runs_runtime(pid: u32) -> bool {
+      const SYNCHRONIZE: u32 = 0x0010_0000;
+      let name = wide(runtime_mutex(pid));
+      // SAFETY: a NUL-terminated name; a null handle means there is no mark.
+      let mark = unsafe { OpenMutexW(SYNCHRONIZE, 0, name.as_ptr()) };
+      if mark.is_null() {
          return false;
       }
-      // `MODULEENTRY32W`: its size first, the module name at 48.
-      let mut entry = [0u64; 135];
-      entry[0] = 1080;
-      let mut found = false;
-      // SAFETY: `entry` is a 1080-byte `MODULEENTRY32W` with its size set.
-      let mut more = unsafe { Module32FirstW(snapshot, entry.as_mut_ptr().cast()) } != 0;
-      while more && !found {
-         found = entry_text(as_bytes(&entry), 48).eq_ignore_ascii_case(dll);
-         // SAFETY: as above.
-         more = unsafe { Module32NextW(snapshot, entry.as_mut_ptr().cast()) } != 0;
-      }
-      // SAFETY: the snapshot is closed once.
-      unsafe { CloseHandle(snapshot) };
-      found
+      // SAFETY: opened above, closed once.
+      unsafe { CloseHandle(mark) };
+      true
    }
 
    const fn as_bytes(words: &[u64]) -> &[u8] {
@@ -792,18 +789,18 @@ mod windows {
       // would never run in the Discord the user sees.
       let open = running(&exe);
       if !open.is_empty() {
-         let dll_name = dll.file_name().unwrap_or_default();
-         let with_renuxcord = open.iter().any(|&(_, pid)| has_module(pid, dll_name));
+         let with_renuxcord = open.iter().any(|&(_, pid)| runs_runtime(pid));
          let restart = if no_runtime {
-            ask(
-               "Discord is already running.\n\nRestart it without the Renuxcord RUST plugin runtime? A \
-                call you are in will end.",
-            )
+            with_renuxcord
+               && ask(
+                  "Discord is already running with Renuxcord RUST.\n\nRestart it without plugins? A call you \
+                   are in will end.",
+               )
          } else {
             !with_renuxcord
                && ask(
-                  "Discord is already running without Renuxcord RUST.\n\nRestart it with Renuxcord RUST? A call \
-                   you are in will end.",
+                  "Discord is already running without Renuxcord RUST's plugins.\n\nRestart it with Renuxcord \
+                   RUST? A call you are in will end.",
                )
          };
          for &(process, _) in &open {
@@ -821,8 +818,9 @@ mod windows {
             unsafe { CloseHandle(process) };
          }
          if !restart {
-            // Brings the running Discord forward, or leaves it as the user chose.
-            if with_renuxcord {
+            // Brings the running Discord forward when it is what this start asked
+            // for, or leaves it as the user chose.
+            if with_renuxcord != no_runtime {
                Command::new(&exe).args(&args).current_dir(&app).spawn()?;
             }
             return Ok(());
@@ -1279,6 +1277,13 @@ mod windows {
          assert_eq!(super::discord_arg(&mut args(&["x.dll"])).unwrap(), None);
          assert!(super::discord_arg(&mut args(&["--discord"])).is_err());
          assert!(super::discord_arg(&mut args(&["--discord", ""])).is_err());
+      }
+
+      #[test]
+      fn names_the_runtime_mark_like_the_loader() {
+         // `crates/loader` creates this name in a Discord running the runtime.
+         assert_eq!(super::runtime_mutex(4242), r"Local\RenuxcordRUST.Runtime.4242");
+         assert!(!super::runs_runtime(u32::MAX));
       }
 
       #[test]

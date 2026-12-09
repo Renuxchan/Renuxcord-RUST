@@ -21,6 +21,7 @@ using System.Runtime.InteropServices.ComTypes;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.RegularExpressions;
+using System.Threading;
 using System.Windows.Forms;
 
 namespace RenuxcordRust.Installer
@@ -88,6 +89,20 @@ namespace RenuxcordRust.Installer
                 if (File.Exists(exe)) return exe;
             }
             return null;
+        }
+
+        // Whether `path` is Phoenix's executable in `app`, by any of its names, like
+        // crates/inject/src/discord.rs's `is_client`.
+        public static bool IsClient(string app, string path)
+        {
+            if (string.IsNullOrEmpty(path)) return false;
+            string name = Path.GetFileName(path);
+            string exe = Executable(app);
+            bool named = Clients.Any(client => string.Equals(client, name, StringComparison.OrdinalIgnoreCase))
+                || (exe != null && string.Equals(Path.GetFileName(exe), name, StringComparison.OrdinalIgnoreCase));
+            string dir = Path.GetDirectoryName(path);
+            return named && dir != null
+                && string.Equals(dir.TrimEnd(Path.DirectorySeparatorChar), app.TrimEnd(Path.DirectorySeparatorChar), StringComparison.OrdinalIgnoreCase);
         }
 
         static string PackagedClient(string app)
@@ -240,6 +255,67 @@ namespace RenuxcordRust.Installer
         }
     }
 
+    // Renuxcord RUST as it is installed, which the Discord Phoenix installer starts and links through.
+    static class Renuxcord
+    {
+        public static string Dir
+        {
+            get { return Path.Combine(Files.LocalAppData, "RenuxcordRUST"); }
+        }
+
+        public static string Launcher
+        {
+            get { return Path.Combine(Dir, "RenuxcordRUST.exe"); }
+        }
+
+        public static bool Installed
+        {
+            get { return File.Exists(Launcher); }
+        }
+
+        // launcher.conf in the runtime's home, which its settings write (crates/runtime-desktop/src/config.rs).
+        public static string Conf
+        {
+            get { return Path.Combine(Path.Combine(Path.Combine(Files.LocalAppData, "DiscordPhoenix"), "renuxcord-rust"), "launcher.conf"); }
+        }
+
+        // Settings > Renuxcord RUST > "Route Discord's shortcuts and links here": the launcher points
+        // Discord Phoenix's own shortcuts at itself on every start, and the runtime keeps Phoenix's
+        // discord:// links and start-at-login entry on it.
+        public static bool TakesOver(string conf)
+        {
+            try
+            {
+                return File.ReadAllLines(conf).Any(line => Key(line) == "take_over_discord" && line.Substring(line.IndexOf('=') + 1).Trim() == "true");
+            }
+            catch (Exception)
+            {
+                return false;
+            }
+        }
+
+        // Turns that setting on, keeping every other line of `conf`, through a file moved into place so a
+        // crash never leaves half of it.
+        public static void TakeOver(string conf)
+        {
+            List<string> lines = File.Exists(conf)
+                ? File.ReadAllLines(conf).Where(line => Key(line) != "take_over_discord").ToList()
+                : new List<string>();
+            lines.Add("take_over_discord=true");
+            Directory.CreateDirectory(Path.GetDirectoryName(conf));
+            string fresh = conf + ".setup";
+            File.WriteAllText(fresh, string.Join("\n", lines) + "\n");
+            Files.TryDelete(conf);
+            File.Move(fresh, conf);
+        }
+
+        static string Key(string line)
+        {
+            int at = line.IndexOf('=');
+            return at > 0 ? line.Substring(0, at).Trim() : null;
+        }
+    }
+
     static class Files
     {
         public static string LocalAppData
@@ -273,6 +349,17 @@ namespace RenuxcordRust.Installer
         {
             try { return new DirectoryInfo(dir).GetFiles("*", SearchOption.AllDirectories).Sum(f => f.Length); }
             catch (Exception) { return 0; }
+        }
+
+        // Adds `line` to %TEMP%\<name>, which keeps what each run did for a bug report.
+        public static void AppendLog(string name, string line)
+        {
+            try
+            {
+                File.AppendAllText(Path.Combine(Path.GetTempPath(), name),
+                    DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss") + "  " + line + Environment.NewLine);
+            }
+            catch (Exception) { }
         }
 
         // Writes the resource `name` that build.ps1 embedded to `dest`.
@@ -334,6 +421,126 @@ namespace RenuxcordRust.Installer
             {
                 Marshal.ReleaseComObject(link);
             }
+        }
+
+        // Makes the shortcut in place of whatever was at `path` and reads it back. Windows' Start menu
+        // can hold a shortcut open for a moment, so a busy file is tried again before this gives up.
+        public static void MakeVerified(string path, string target, string args, string workingDir, string description, string icon)
+        {
+            Exception last = null;
+            for (int attempt = 0; attempt < 5; attempt++)
+            {
+                if (attempt > 0) Thread.Sleep(400);
+                try
+                {
+                    if (File.Exists(path)) File.Delete(path);
+                    Make(path, target, args, workingDir, description, icon);
+                    string made = Target(path);
+                    if (made != null && string.Equals(made, target, StringComparison.OrdinalIgnoreCase)) return;
+                    last = new Exception("it starts " + (string.IsNullOrEmpty(made) ? "nothing" : made));
+                }
+                catch (Exception ex)
+                {
+                    last = ex;
+                }
+            }
+            throw new Exception("Couldn't write the shortcut " + path + " (" + last.Message + ")");
+        }
+
+        // What the shortcut at `path` starts, or null when it can't be read.
+        public static string Target(string path)
+        {
+            if (!File.Exists(path)) return null;
+            var link = (IShellLinkW)new ShellLink();
+            try
+            {
+                ((IPersistFile)link).Load(path, 0);
+                var target = new StringBuilder(1024);
+                link.GetPath(target, target.Capacity, IntPtr.Zero, 0);
+                return target.ToString();
+            }
+            catch (Exception)
+            {
+                return null;
+            }
+            finally
+            {
+                Marshal.ReleaseComObject(link);
+            }
+        }
+
+        // The folders crates/inject/src/shortcuts.rs reads: the Start menu, the Desktop and the taskbar's pins.
+        public static List<string> Folders()
+        {
+            return new List<string>
+            {
+                Files.StartMenu,
+                Files.Desktop,
+                Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), @"Microsoft\Internet Explorer\Quick Launch\User Pinned\TaskBar")
+            };
+        }
+
+        static List<string> In(IEnumerable<string> folders)
+        {
+            var links = new List<string>();
+            foreach (string folder in folders)
+            {
+                try { links.AddRange(Directory.GetFiles(folder, "*.lnk")); }
+                catch (Exception) { }
+            }
+            return links;
+        }
+
+        // Points every shortcut in `folders` whose path and target `matches` at `target`, keeping the icon
+        // it showed, like crates/inject/src/shortcuts.rs's `retarget`. Returns how many it changed.
+        public static int Retarget(IEnumerable<string> folders, Func<string, string, bool> matches, string target)
+        {
+            int changed = 0;
+            foreach (string path in In(folders))
+            {
+                var link = (IShellLinkW)new ShellLink();
+                try
+                {
+                    var file = (IPersistFile)link;
+                    // STGM_READWRITE, so it saves back to the same file.
+                    file.Load(path, 2);
+                    var current = new StringBuilder(1024);
+                    link.GetPath(current, current.Capacity, IntPtr.Zero, 0);
+                    if (!matches(path, current.ToString())) continue;
+                    var icon = new StringBuilder(1024);
+                    int index;
+                    link.GetIconLocation(icon, icon.Capacity, out index);
+                    link.SetPath(target);
+                    // Without an icon of its own a shortcut shows its target's.
+                    if (icon.Length == 0) link.SetIconLocation(current.ToString(), 0);
+                    file.Save(null, true);
+                    changed++;
+                }
+                catch (Exception) { }
+                finally
+                {
+                    Marshal.ReleaseComObject(link);
+                }
+            }
+            return changed;
+        }
+
+        // Deletes every shortcut in `folders` whose path and target `matches`. Returns how many it removed.
+        public static int Remove(IEnumerable<string> folders, Func<string, string, bool> matches)
+        {
+            int removed = 0;
+            foreach (string path in In(folders))
+            {
+                string target = Target(path);
+                if (target == null || !matches(path, target)) continue;
+                try
+                {
+                    File.Delete(path);
+                    removed++;
+                }
+                catch (Exception) { }
+            }
+            return removed;
         }
 
         // Whether the shortcut at `path` starts something inside `dir`, so a same-named shortcut

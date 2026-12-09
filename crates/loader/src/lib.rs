@@ -124,6 +124,8 @@ fn desktop() {
       }
       return;
    }
+   #[cfg(windows)]
+   windows::mark_runtime();
    let started = std::time::Instant::now();
    match panic::catch_unwind(AssertUnwindSafe(|| {
       phoenix_runtime_desktop::prepare(&home())
@@ -389,7 +391,11 @@ mod unix {
 
 #[cfg(windows)]
 mod windows {
-   use std::env;
+   use std::{
+      env,
+      ffi::c_void,
+      os::windows::ffi::OsStrExt as _,
+   };
 
    /// `DYNAMIC_TIME_ZONE_INFORMATION`.
    #[repr(C)]
@@ -408,6 +414,28 @@ mod windows {
    #[link(name = "kernel32")]
    unsafe extern "system" {
       fn GetDynamicTimeZoneInformation(info: *mut ZoneInfo) -> u32;
+      fn CreateMutexW(attributes: *const c_void, owner: i32, name: *const u16) -> *mut c_void;
+   }
+
+   /// The named mutex that marks Discord process `pid` as running the plugin
+   /// runtime. `crates/inject` opens the same name.
+   pub fn runtime_mutex(pid: u32) -> String {
+      format!(r"Local\RenuxcordRUST.Runtime.{pid}")
+   }
+
+   /// Marks this Discord as running the plugin runtime. The launcher can't tell
+   /// it apart from one started for the access gate only otherwise, since both
+   /// load this library, and would leave the user in a Discord without
+   /// plugins. The handle stays open, so the mark lasts as long as the process.
+   pub fn mark_runtime() {
+      let name: Vec<u16> = std::ffi::OsStr::new(&runtime_mutex(std::process::id()))
+         .encode_wide()
+         .chain([0])
+         .collect();
+      // SAFETY: default security, not owned, and a NUL-terminated name.
+      if unsafe { CreateMutexW(std::ptr::null(), 0, name.as_ptr()) }.is_null() {
+         log::warn!("runtime mark: {}", std::io::Error::last_os_error());
+      }
    }
 
    /// Zones Windows' ICU has no IANA name for on 26100, so Discord's clock

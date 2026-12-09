@@ -43,6 +43,10 @@ namespace RenuxcordRust.Installer
         public const string Repo = "RENUXCORD_RUST_REPO";
 
         public const string Name = "Renuxcord RUST";
+        // Starts Discord past the access gate without plugins. "(access gate only)" before, which read
+        // like the normal way in.
+        public const string TroubleshootingName = "Renuxcord RUST (troubleshooting, no plugins)";
+        public const string LogFile = "RenuxcordRUST-Setup.log";
         public const string UninstallKey = @"Software\Microsoft\Windows\CurrentVersion\Uninstall\RenuxcordRUST";
     }
 
@@ -80,8 +84,9 @@ namespace RenuxcordRust.Installer
                 return key == null ? null : key.GetValue("DisplayVersion") as string;
         }
 
-        public static void Install(bool desktop, bool phoenix, Action<string> log, Action<int> progress)
+        public static void Install(bool desktop, bool phoenix, bool takeOver, Action<string> log, Action<int> progress)
         {
+            log("Renuxcord RUST " + Config.Version + " setup, from " + Application.ExecutablePath);
             RemoveOlderInstall(log);
             Directory.CreateDirectory(InstallDir);
             log("Installing to " + InstallDir);
@@ -94,6 +99,7 @@ namespace RenuxcordRust.Installer
             Files.TryDelete(Path.Combine(InstallDir, "version.txt"));
             RemoveUninstallerCopies();
             Shortcuts(desktop, log);
+            if (takeOver) RouteDiscordShortcuts(log);
             Register(log);
         }
 
@@ -114,6 +120,10 @@ namespace RenuxcordRust.Installer
                 || !File.Exists(Path.Combine(dir, "phoenix.dll")))
                 return;
             log("Removing the older version in " + dir);
+            // Shortcuts that start it would start the old version, and keep Windows reading its files.
+            int stale = Shortcut.Remove(Shortcut.Folders(), (path, target) =>
+                target.StartsWith(dir + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase));
+            if (stale > 0) log("Removed " + stale + " shortcut(s) that started it");
             using (RegistryKey run = Registry.CurrentUser.OpenSubKey(@"Software\Microsoft\Windows\CurrentVersion\Run", true))
             {
                 if (run != null)
@@ -126,7 +136,14 @@ namespace RenuxcordRust.Installer
                     }
                 }
             }
-            Files.TryDeleteDir(dir);
+            string error = null;
+            for (int attempt = 0; attempt < 5 && Directory.Exists(dir); attempt++)
+            {
+                if (attempt > 0) Thread.Sleep(500);
+                try { Directory.Delete(dir, true); }
+                catch (Exception ex) { error = ex.Message; }
+            }
+            if (Directory.Exists(dir)) log("Couldn't remove " + dir + " (" + error + "). Quit Discord, then delete that folder.");
         }
 
         static void WriteResource(string name, string dest, Action<string> log)
@@ -167,20 +184,18 @@ namespace RenuxcordRust.Installer
             File.Move(path, old);
         }
 
-        // The same names crates/inject/src/shortcuts.rs uses, so `--uninstall` removes them.
+        // The same names crates/inject/src/shortcuts.rs uses, so `--uninstall` removes them. Each is
+        // written in place of what was there and read back, so none keeps starting an older launcher.
         static void Shortcuts(bool desktop, Action<string> log)
         {
-            foreach (string legacy in new[] { "Renux Rust Discord" })
-            {
+            foreach (string legacy in new[] { "Renux Rust Discord", "Renux Rust Discord (access gate only)", "Renuxcord RUST (access gate only)" })
                 Files.TryDelete(Path.Combine(Files.StartMenu, legacy + ".lnk"));
-                Files.TryDelete(Path.Combine(Files.StartMenu, legacy + " (access gate only).lnk"));
-                Files.TryDelete(Path.Combine(Files.Desktop, legacy + ".lnk"));
-            }
+            Files.TryDelete(Path.Combine(Files.Desktop, "Renux Rust Discord.lnk"));
             MakeShortcut(Path.Combine(Files.StartMenu, Config.Name + ".lnk"), "", "Discord with " + Config.Name);
             MakeShortcut(
-                Path.Combine(Files.StartMenu, Config.Name + " (access gate only).lnk"),
+                Path.Combine(Files.StartMenu, Config.TroubleshootingName + ".lnk"),
                 "--no-runtime",
-                "Discord past the access gate, without plugins");
+                "Discord past the access gate, without plugins, for troubleshooting");
             string onDesktop = Path.Combine(Files.Desktop, Config.Name + ".lnk");
             if (desktop) MakeShortcut(onDesktop, "", "Discord with " + Config.Name);
             else Files.TryDelete(onDesktop);
@@ -190,7 +205,44 @@ namespace RenuxcordRust.Installer
 
         static void MakeShortcut(string path, string args, string description)
         {
-            Shortcut.Make(path, Launcher, args, InstallDir, description, IconPath);
+            Shortcut.MakeVerified(path, Launcher, args, InstallDir, description, IconPath);
+        }
+
+        // Turns on "Route Discord's shortcuts and links here" and points Discord Phoenix's own shortcuts at
+        // the launcher now, so they start it with Renuxcord RUST before Discord ever runs. The launcher
+        // keeps them routed on every start and points them back when it uninstalls. Only the install the
+        // launcher starts counts, so with several this waits for the launcher's pick.
+        static void RouteDiscordShortcuts(Action<string> log)
+        {
+            Renuxcord.TakeOver(Renuxcord.Conf);
+            List<string> installs = Phoenix.Installs();
+            string app = SavedApp() ?? (installs.Count == 1 ? installs[0] : null);
+            int routed = app == null ? 0 : Shortcut.Retarget(Shortcut.Folders(), (path, target) =>
+                !IsOurs(path) && Phoenix.IsClient(app, target), Launcher);
+            log(routed > 0
+                ? "Discord Phoenix's own shortcuts now open Renuxcord RUST (" + routed + ")"
+                : "Discord Phoenix's own shortcuts will open Renuxcord RUST");
+        }
+
+        // discord.txt, the Discord install the launcher starts, while it still holds Phoenix.
+        static string SavedApp()
+        {
+            try
+            {
+                string app = File.ReadAllText(Path.Combine(InstallDir, "discord.txt")).Trim();
+                return Phoenix.IsPhoenix(app) ? app : null;
+            }
+            catch (Exception)
+            {
+                return null;
+            }
+        }
+
+        static bool IsOurs(string path)
+        {
+            string name = Path.GetFileName(path);
+            return name.StartsWith("Renuxcord RUST", StringComparison.OrdinalIgnoreCase)
+                || name.StartsWith("Renux Rust Discord", StringComparison.OrdinalIgnoreCase);
         }
 
         static void Register(Action<string> log)
@@ -268,6 +320,7 @@ namespace RenuxcordRust.Installer
         readonly CheckBox phoenixBox;
         readonly CheckBox desktopBox;
         readonly CheckBox startBox;
+        readonly CheckBox routeBox;
         readonly Button installButton;
         readonly Button uninstallButton;
         readonly Button folderButton;
@@ -279,7 +332,7 @@ namespace RenuxcordRust.Installer
             Text = Config.Name + " Setup";
             AutoScaleMode = AutoScaleMode.Dpi;
             AutoScaleDimensions = new SizeF(96F, 96F);
-            ClientSize = new Size(640, 590);
+            ClientSize = new Size(640, 618);
             StartPosition = FormStartPosition.CenterScreen;
             FormBorderStyle = FormBorderStyle.FixedSingle;
             MaximizeBox = false;
@@ -306,19 +359,27 @@ namespace RenuxcordRust.Installer
             };
             desktopBox = new CheckBox { Text = "Desktop shortcut", Checked = true, AutoSize = true, Location = new Point(28, 260), ForeColor = Text1 };
             startBox = new CheckBox { Text = "Start Discord with Renuxcord RUST when done", Checked = true, AutoSize = true, Location = new Point(200, 260), ForeColor = Text1 };
+            routeBox = new CheckBox
+            {
+                Text = "Open Discord Phoenix's own shortcuts with Renuxcord RUST too",
+                Checked = true,
+                AutoSize = true,
+                Location = new Point(28, 288),
+                ForeColor = Text1
+            };
 
-            installButton = Theme.MakeButton("Install", Accent, new Point(28, 296), 190);
+            installButton = Theme.MakeButton("Install", Accent, new Point(28, 324), 190);
             installButton.ForeColor = Ink;
-            uninstallButton = Theme.MakeButton("Uninstall", Surface, new Point(228, 296), 150);
-            folderButton = Theme.MakeButton("Open install folder", Surface, new Point(388, 296), 224);
+            uninstallButton = Theme.MakeButton("Uninstall", Surface, new Point(228, 324), 150);
+            folderButton = Theme.MakeButton("Open install folder", Surface, new Point(388, 324), 224);
 
-            bar = new ProgressBar { Style = ProgressBarStyle.Marquee, Location = new Point(28, 348), Size = new Size(584, 4), Visible = false };
+            bar = new ProgressBar { Style = ProgressBarStyle.Marquee, Location = new Point(28, 376), Size = new Size(584, 4), Visible = false };
             logBox = new TextBox
             {
                 Multiline = true,
                 ReadOnly = true,
                 ScrollBars = ScrollBars.Vertical,
-                Location = new Point(28, 360),
+                Location = new Point(28, 388),
                 Size = new Size(584, 178),
                 BackColor = Surface,
                 ForeColor = Text1,
@@ -329,7 +390,7 @@ namespace RenuxcordRust.Installer
             {
                 Text = "Free and open source (EUPL-1.2). github.com/" + Config.Repo,
                 AutoSize = true,
-                Location = new Point(28, 556),
+                Location = new Point(28, 584),
                 Font = new Font("Segoe UI", 8.5f),
                 ForeColor = Muted,
                 LinkColor = Accent,
@@ -340,7 +401,7 @@ namespace RenuxcordRust.Installer
 
             Controls.AddRange(new Control[]
             {
-                header, phoenixTitle, phoenixLabel, installedTitle, installedLabel, phoenixBox, desktopBox, startBox,
+                header, phoenixTitle, phoenixLabel, installedTitle, installedLabel, phoenixBox, desktopBox, startBox, routeBox,
                 installButton, uninstallButton, folderButton, bar, logBox, footer
             });
 
@@ -391,6 +452,7 @@ namespace RenuxcordRust.Installer
                 return;
             }
             logBox.AppendText(line + Environment.NewLine);
+            Files.AppendLog(Config.LogFile, line);
         }
 
         void ShowProgress(int percent)
@@ -410,6 +472,7 @@ namespace RenuxcordRust.Installer
             uninstallButton.Enabled = !busy && Core.IsInstalled;
             desktopBox.Enabled = !busy;
             phoenixBox.Enabled = !busy;
+            routeBox.Enabled = !busy;
             bar.Style = ProgressBarStyle.Marquee;
             bar.Visible = busy;
         }
@@ -419,6 +482,7 @@ namespace RenuxcordRust.Installer
             bool desktop = desktopBox.Checked;
             bool phoenix = phoenixBox.Visible && phoenixBox.Checked;
             bool start = startBox.Checked && startBox.Enabled;
+            bool takeOver = routeBox.Checked;
             SetBusy(true);
 
             var worker = new Thread(delegate ()
@@ -427,7 +491,7 @@ namespace RenuxcordRust.Installer
                 {
                     if (install)
                     {
-                        Core.Install(desktop, phoenix, Log, ShowProgress);
+                        Core.Install(desktop, phoenix, takeOver, Log, ShowProgress);
                         Log("Done. " + Config.Name + " " + Config.Version + " is installed.");
                         if (start) Core.Start(Log);
                         else Log("Start it from the \"" + Config.Name + "\" shortcut.");
@@ -480,11 +544,15 @@ namespace RenuxcordRust.Installer
             return 0;
         }
 
-        // --install [--with-discord] [--no-desktop] [--start] | --uninstall | --status
+        // --install [--with-discord] [--no-desktop] [--no-take-over] [--start] | --uninstall | --status
         static int RunCli(string[] args)
         {
             AttachConsole(-1);
-            Action<string> log = Console.WriteLine;
+            Action<string> log = delegate (string line)
+            {
+                Console.WriteLine(line);
+                Files.AppendLog(Config.LogFile, line);
+            };
             Console.WriteLine();
 
             try
@@ -498,7 +566,7 @@ namespace RenuxcordRust.Installer
                 else if (args.Contains("--install"))
                 {
                     bool phoenix = args.Contains("--with-discord") && Phoenix.Installs().Count == 0;
-                    Core.Install(!args.Contains("--no-desktop"), phoenix, log, null);
+                    Core.Install(!args.Contains("--no-desktop"), phoenix, !args.Contains("--no-take-over"), log, null);
                     log(Config.Name + " " + Config.Version + " installed.");
                     if (args.Contains("--start")) Core.Start(log);
                 }
@@ -512,6 +580,7 @@ namespace RenuxcordRust.Installer
             catch (Exception ex)
             {
                 Console.Error.WriteLine("Error: " + ex.Message);
+                Files.AppendLog(Config.LogFile, "Error: " + ex.Message);
                 return 1;
             }
         }
