@@ -9,6 +9,7 @@ use phoenix_hook::arm64::Insn;
 use crate::{
    Found,
    index::{
+      Func,
       Index,
       Isa,
       Native,
@@ -36,9 +37,17 @@ const NEAR: usize = 6;
 /// it into a collapsed flag, which the first patch holds at the byte itself,
 /// 0 while no toggle can set it. The second read sits past a branch that
 /// skips the "View All Roles" button when every role fits, which the second
-/// patch always takes.
+/// patch always takes. Builds that split the role list are patched in their
+/// truncation helper instead ([`split_truncation`]).
 pub fn expand_roles(ix: &Index<'_>) -> Found<[CodePatch; 2]> {
    let func = ix.literal(b"Collapse Roles").one("profile roles")?;
+   expanded_byte(ix, &func)
+      .or_else(|byte| split_truncation(ix, &func).map_err(|split| format!("{byte}; {split}")))
+}
+
+/// The patches where the builder loading the toggle's label reads the
+/// expanded byte itself.
+fn expanded_byte(ix: &Index<'_>, func: &Func<'_>) -> Found<[CodePatch; 2]> {
    // macOS 2.0.100825 saves registers and probes the stack through outlined
    // stubs, which a plain call would clobber the first argument across.
    let steps = func.flat_steps();
@@ -62,6 +71,155 @@ pub fn expand_roles(ix: &Index<'_>) -> Found<[CodePatch; 2]> {
    one_decoded("profile roles expanded byte", twice, |expanded| {
       patches(ix, &steps, &reads, expanded)
    })
+}
+
+/// How many callers up from the toggle's label the popout sits: the roles
+/// section, the role list, then the popout's card body.
+const SPLIT_DEPTH: usize = 3;
+/// More callers than this at one level means the walk left the role list.
+const SPLIT_FANOUT: usize = 8;
+/// The truncation helper is a few dozen instructions.
+const HELPER_MOST: usize = 0x200;
+
+/// Two patches for a build that splits the role list, as Windows 2.0.101081
+/// does: the toggle's label moves into a function taking the expanded state,
+/// and the popout passes its expanded byte to a helper working out how many
+/// roles show before the list is built.
+///
+/// The helper copies the role count, takes the most that fit from it into the
+/// hidden count (whose `setne` is the collapsed flag the old builder flipped)
+/// and keeps the count instead of the most only when the byte is set:
+///
+/// ```text
+/// mov hidden, count; sub hidden, most; setne ..; ..; test byte, byte; cmovne most, count
+/// ```
+///
+/// The first patch turns the `cmovne` into a `cmovno`, which a `test` always
+/// takes, so every role shows. The second subtracts the count instead of the
+/// most, so nothing is hidden: the popout leaves the toggle out and the last
+/// role keeps its full width.
+fn split_truncation(ix: &Index<'_>, label: &Func<'_>) -> Found<[CodePatch; 2]> {
+   if !matches!(ix.isa, Isa::X86_64 { .. }) {
+      return Err("a split role list is read on x86-64 only".into());
+   }
+   let mut level = vec![label.start];
+   let mut near = Vec::new();
+   for _ in 0..SPLIT_DEPTH {
+      let mut up = level
+         .iter()
+         .filter_map(|&at| ix.func(at).ok())
+         .flat_map(|func| func.callers().iter().map(|caller| caller.start).collect::<Vec<_>>())
+         .collect::<Vec<_>>();
+      up.sort_unstable();
+      up.dedup();
+      if up.is_empty() || up.len() > SPLIT_FANOUT {
+         break;
+      }
+      near.extend(&up);
+      level = up;
+   }
+   let mut helpers = near
+      .iter()
+      .filter_map(|&at| ix.func(at).ok())
+      .flat_map(|func| func.calls())
+      .collect::<Vec<_>>();
+   helpers.sort_unstable();
+   helpers.dedup();
+   let mut found = helpers
+      .into_iter()
+      .filter_map(|helper| truncation_patches(ix, helper))
+      .collect::<Vec<_>>();
+   match found.len() {
+      1 => Ok(found.remove(0)),
+      count => Err(format!("profile roles truncation matched {count} times")),
+   }
+}
+
+/// [`split_truncation`]'s patches in `helper`, if it is the truncation
+/// helper.
+fn truncation_patches(ix: &Index<'_>, helper: usize) -> Option<[CodePatch; 2]> {
+   use iced_x86::OpKind;
+   let func = ix.func(helper).ok().filter(|func| func.size() <= HELPER_MOST)?;
+   let steps = func.steps();
+   let insn = |step: &Step| {
+      let code = ix.image.read(step.at, usize::from(step.len))?;
+      Some(iced_x86::Decoder::with_ip(64, code, step.at as u64, 0).decode())
+   };
+   let reg = |insn: &iced_x86::Instruction, operand: u32| {
+      (insn.op_kind(operand) == OpKind::Register).then(|| insn.op_register(operand))
+   };
+   let gpr64 = |register: iced_x86::Register| {
+      register.is_gpr64().then(|| Reg::try_from(register.number()).ok())?
+   };
+   // `test byte, byte; cmovne most, count`.
+   let (cmov, most, count) = steps.windows(2).enumerate().find_map(|(at, pair)| {
+      if !matches!(pair[0].native, Native::X86(Mnemonic::Test))
+         || !matches!(pair[1].native, Native::X86(Mnemonic::Cmovne))
+      {
+         return None;
+      }
+      let test = insn(&pair[0])?;
+      let flag = reg(&test, 0)?;
+      if reg(&test, 1)? != flag || !flag.is_gpr8() {
+         return None;
+      }
+      let cmov = insn(&pair[1])?;
+      Some((at + 1, gpr64(reg(&cmov, 0)?)?, gpr64(reg(&cmov, 1)?)?))
+   })?;
+   // `mov hidden, count; sub hidden, most; setne ..`, before the `cmovne`.
+   let sub = (1..cmov).find(|&at| {
+      let (copy, sub, set) = (&steps[at - 1], &steps[at], &steps[at + 1]);
+      if !matches!(sub.native, Native::X86(Mnemonic::Sub))
+         || !matches!(set.native, Native::X86(Mnemonic::Setne))
+      {
+         return false;
+      }
+      let Some(decoded) = insn(sub) else {
+         return false;
+      };
+      let (Some(hidden), Some(from)) = (
+         reg(&decoded, 0).and_then(gpr64),
+         reg(&decoded, 1).and_then(gpr64),
+      ) else {
+         return false;
+      };
+      from == most && copy.op == (Op::Move { dst: hidden, src: count })
+   })?;
+   let cmov_step = &steps[cmov];
+   let opcode = ix
+      .image
+      .read(cmov_step.at, usize::from(cmov_step.len))?
+      .windows(2)
+      .position(|pair| pair == [0x0F, 0x45])?;
+   let always = CodePatch::at(ix, cmov_step.at + opcode + 1, &[0x41]).ok()?;
+   let none_hidden = swap_source(ix, &steps[sub], most, count)?;
+   Some([always, none_hidden])
+}
+
+/// The ModRM byte of the register `sub` at `step` with its source `from`
+/// replaced by `to`, where both sit in the same half of the registers so the
+/// REX prefix stays.
+fn swap_source(ix: &Index<'_>, step: &Step, from: Reg, to: Reg) -> Option<CodePatch> {
+   if from >> 3 != to >> 3 {
+      return None;
+   }
+   let bytes = ix.image.read(step.at, usize::from(step.len))?;
+   let opcode = usize::from(matches!(bytes.first(), Some(0x40..=0x4F)));
+   let modrm = *bytes.get(opcode + 1)?;
+   if modrm >> 6 != 0b11 {
+      return None;
+   }
+   // `sub r/m, r` keeps the source in `reg`, `sub r, r/m` in `rm`.
+   let (shift, field) = match bytes.get(opcode)? {
+      0x29 => (3, 0x38),
+      0x2B => (0, 0x07),
+      _ => return None,
+   };
+   if (modrm & field) >> shift != from & 7 {
+      return None;
+   }
+   let swapped = (modrm & !field) | (to & 7) << shift;
+   CodePatch::at(ix, step.at + opcode + 1, &[swapped]).ok()
 }
 
 /// Both patches for the byte at `expanded`, read at the two `reads`.
