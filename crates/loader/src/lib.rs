@@ -438,6 +438,34 @@ mod windows {
       }
    }
 
+   #[cfg(test)]
+   mod tests {
+      use std::{
+         ffi::c_void,
+         os::windows::ffi::OsStrExt as _,
+      };
+
+      #[link(name = "kernel32")]
+      unsafe extern "system" {
+         fn OpenMutexW(access: u32, inherit: i32, name: *const u16) -> *mut c_void;
+         fn CloseHandle(handle: *mut c_void) -> i32;
+      }
+
+      #[test]
+      fn marks_this_process_for_the_launcher() {
+         super::mark_runtime();
+         let name: Vec<u16> = std::ffi::OsStr::new(&super::runtime_mutex(std::process::id()))
+            .encode_wide()
+            .chain([0])
+            .collect();
+         // SAFETY: a NUL-terminated name; `SYNCHRONIZE` is all the launcher asks for.
+         let mark = unsafe { OpenMutexW(0x0010_0000, 0, name.as_ptr()) };
+         assert!(!mark.is_null(), "the launcher could not open the mark");
+         // SAFETY: opened above, closed once.
+         unsafe { CloseHandle(mark) };
+      }
+   }
+
    /// Zones Windows' ICU has no IANA name for on 26100, so Discord's clock
    /// falls back to UTC.
    const UNNAMED: &[(&str, &str)] = &[

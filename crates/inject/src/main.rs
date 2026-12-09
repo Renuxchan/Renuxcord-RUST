@@ -1287,6 +1287,27 @@ mod windows {
       }
 
       #[test]
+      fn sees_a_runtime_mark_only_while_it_is_held() {
+         #[link(name = "kernel32")]
+         unsafe extern "system" {
+            fn CreateMutexW(
+               attributes: *const std::ffi::c_void,
+               owner: i32,
+               name: *const u16,
+            ) -> super::Handle;
+         }
+         let pid = std::process::id();
+         let name = super::wide(super::runtime_mutex(pid));
+         // SAFETY: default security, not owned, and a NUL-terminated name.
+         let mark = unsafe { CreateMutexW(std::ptr::null(), 0, name.as_ptr()) };
+         assert!(!mark.is_null());
+         assert!(super::runs_runtime(pid));
+         // SAFETY: created above, closed once.
+         unsafe { super::CloseHandle(mark) };
+         assert!(!super::runs_runtime(pid));
+      }
+
+      #[test]
       fn takes_a_wait_pid() {
          let args = |list: &[&str]| {
             list
