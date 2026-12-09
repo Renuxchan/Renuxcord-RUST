@@ -2,7 +2,7 @@
 
 The Renuxcord mod for **Discord Phoenix**, Discord's new native app. It's a security-hardened fork of [Sunbird](https://github.com/sunbird-tools/sunbird) that you build and run yourself, and it keeps upstream's plugins and features. Using regular Discord? You want **[Renuxcord](https://github.com/Renuxchan/Renuxcord)** instead. The `main` branch mirrors upstream, and this branch, `renuxcord-rust`, holds the changes below.
 
-**Install on Windows:** run `RenuxcordRUST-Setup.exe`, then press **Install**. Install Discord Phoenix first. The setup holds everything it installs, so it downloads nothing. It adds Start menu and desktop shortcuts, and lists Renuxcord RUST in **Settings › Apps** so you can uninstall it there. It isn't code-signed, so Windows SmartScreen or your antivirus may warn about it.
+**Install on Windows:** download **[RenuxcordRUST-Setup.exe](https://github.com/Renuxchan/Renuxcord-RUST/releases/latest/download/RenuxcordRUST-Setup.exe)**, run it, then press **Install**. Install Discord Phoenix first. The setup holds everything it installs, so it downloads nothing. It adds Start menu and desktop shortcuts, and lists Renuxcord RUST in **Settings › Apps** so you can uninstall it there. It isn't code-signed, so Windows SmartScreen or your antivirus may warn about it.
 
 **What this fork changes**
 
