@@ -4,7 +4,7 @@ fn main() {
    winres::embed(
       winres::Kind::Dll,
       "phoenix.dll",
-      "Renux Rust Discord runtime for Discord Phoenix",
+      "Renuxcord RUST runtime for Discord Phoenix",
       None,
    );
 }

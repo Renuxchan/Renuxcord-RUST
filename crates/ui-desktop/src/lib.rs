@@ -139,7 +139,7 @@ impl TrayAction {
          Self::CopyUrl => {
             let url = (config.devtools_url)();
             if copy(&url).is_ok() {
-               Os::notify("Renux Rust Discord", &format!("Copied {url}"));
+               Os::notify("Renuxcord RUST", &format!("Copied {url}"));
             }
          },
          Self::OpenPlugins => {
@@ -356,12 +356,12 @@ pub struct Pick {
 
 impl Pick {
    pub const PLUGIN: Self = Self {
-      title:      "Install Renux Rust Discord Plugin (.js, .wasm)",
-      label:      "Renux Rust Discord Plugins",
+      title:      "Install Renuxcord RUST Plugin (.js, .wasm)",
+      label:      "Renuxcord RUST Plugins",
       extensions: &["js", "wasm"],
    };
    pub const THEME: Self = Self {
-      title:      "Import Renux Rust Discord Theme (.css, .json)",
+      title:      "Import Renuxcord RUST Theme (.css, .json)",
       label:      "Themes",
       extensions: &["css", "json"],
    };
@@ -502,7 +502,7 @@ pub fn progress(progress: &Progress<'_>) -> bool {
 pub fn toast(message: &str) {
    log::info!("[toast] {message}");
    if !in_app(message, None) {
-      Os::notify("Renux Rust Discord", message);
+      Os::notify("Renuxcord RUST", message);
    }
 }
 
@@ -518,7 +518,7 @@ pub fn notify(title: &str, body: Option<&str>) {
       _ => {
          log::info!("[notify] {title}");
          if !in_app(title, None) {
-            Os::notify("Renux Rust Discord", title);
+            Os::notify("Renuxcord RUST", title);
          }
       },
    }

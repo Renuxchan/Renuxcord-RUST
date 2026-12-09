@@ -224,10 +224,10 @@ pub fn sync(app: &Path, launcher: &Path, remove: bool) -> misstep::Result<()> {
    let programs = known_folder(&FOLDER_PROGRAMS)?;
    let desktop = known_folder(&FOLDER_DESKTOP)?;
    let links = [
-      (programs.join("Renux Rust Discord.lnk"), "", "Discord with Renux Rust Discord"),
-      (desktop.join("Renux Rust Discord.lnk"), "", "Discord with Renux Rust Discord"),
+      (programs.join("Renuxcord RUST.lnk"), "", "Discord with Renuxcord RUST"),
+      (desktop.join("Renuxcord RUST.lnk"), "", "Discord with Renuxcord RUST"),
       (
-         programs.join("Renux Rust Discord (access gate only).lnk"),
+         programs.join("Renuxcord RUST (access gate only).lnk"),
          "--no-runtime",
          "Discord past the access gate, without plugins",
       ),
@@ -238,6 +238,9 @@ pub fn sync(app: &Path, launcher: &Path, remove: bool) -> misstep::Result<()> {
       programs.join("Sunbird.lnk"),
       desktop.join("Sunbird.lnk"),
       programs.join("Sunbird (access gate only).lnk"),
+      programs.join("Renux Rust Discord.lnk"),
+      desktop.join("Renux Rust Discord.lnk"),
+      programs.join("Renux Rust Discord (access gate only).lnk"),
    ] {
       let _ = fs::remove_file(legacy);
    }
@@ -317,7 +320,11 @@ fn discord_links() -> misstep::Result<Vec<PathBuf>> {
          !path
             .file_name()
             .and_then(OsStr::to_str)
-            .is_some_and(|name| name.starts_with("Renux Rust Discord") || name.starts_with("Sunbird"))
+            .is_some_and(|name| {
+               ["Renuxcord RUST", "Renux Rust Discord", "Sunbird"]
+                  .iter()
+                  .any(|ours| name.starts_with(ours))
+            })
       })
       .collect())
 }

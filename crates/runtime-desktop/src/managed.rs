@@ -59,7 +59,7 @@ pub fn loader() -> &'static Loader {
          .inspect_err(|err| log::warn!("loader path: {err}"))
          .ok();
       let origin = match classify(path, managed_path()) {
-         // Renux Rust Discord is built from source: the site's loaders and
+         // Renuxcord RUST is built from source: the site's loaders and
          // launchers are upstream Sunbird's, which would replace this build and
          // its fixes, so even the installed copy counts as a local build that
          // nothing downloads over. Rebuild to update.
@@ -137,7 +137,7 @@ fn managed_path() -> Option<PathBuf> {
 #[cfg(target_os = "macos")]
 fn managed_path() -> Option<PathBuf> {
    let home = std::env::var_os("HOME").filter(|dir| !dir.is_empty())?;
-   Some(PathBuf::from(home).join("Library/Application Support/Renux Rust Discord/libphoenix.dylib"))
+   Some(PathBuf::from(home).join("Library/Application Support/Renuxcord RUST/libphoenix.dylib"))
 }
 
 /// The file this loader was mapped from.
@@ -243,7 +243,7 @@ impl Kept {
             auto_update: true,
          } => {
             format!(
-               "Renux Rust Discord's launcher replaced it with {by} when Discord restarted, the loader the \
+               "Renuxcord RUST's launcher replaced it with {by} when Discord restarted, the loader the \
                 site lists for the {} channel and this Discord build (auto update is on in \
                 launcher.conf)",
                Channel::of_version(by).label()
@@ -254,7 +254,7 @@ impl Kept {
             auto_update: false,
          } => {
             format!(
-               "Renux Rust Discord's launcher replaced it with {by} when Discord restarted. Auto update is \
+               "Renuxcord RUST's launcher replaced it with {by} when Discord restarted. Auto update is \
                 off in launcher.conf, so the launcher only does that when the channel there \
                 differs from the installed loader's"
             )
@@ -262,7 +262,7 @@ impl Kept {
          Self::NotLoaded { running } => {
             format!(
                "it is installed, but Discord started with {running}. Quit Discord from the tray \
-                and open Renux Rust Discord again"
+                and open Renuxcord RUST again"
             )
          },
       }

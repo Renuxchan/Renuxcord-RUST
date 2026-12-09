@@ -145,7 +145,7 @@ pub fn enable(native_animation: bool) {
    }
    std::thread::spawn(move || expire(native_animation));
    phoenix_ui_desktop::show_in_app(|title, body| {
-      show(Notice::plain("Renux Rust Discord", title, body)).is_some()
+      show(Notice::plain("Renuxcord RUST", title, body)).is_some()
    });
 }
 

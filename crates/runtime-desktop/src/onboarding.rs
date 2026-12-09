@@ -90,18 +90,18 @@ fn spec() -> PageModalSpec {
          }
       };
    PageModalSpec {
-      title:    "Welcome to Renux Rust Discord".to_owned(),
+      title:    "Welcome to Renuxcord RUST".to_owned(),
       sections: vec![
          ModalSection::Text {
             title: None,
-            text:  "Renux Rust Discord is running inside Discord. Choose how it starts; you can change this \
-                    any time in User Settings -> RenuxRD -> General."
+            text:  "Renuxcord RUST is running inside Discord. Choose how it starts; you can change this \
+                    any time in User Settings -> Renuxcord RUST -> General."
                .to_owned(),
          },
          switch(
             "sunbird-onboard-auto-start",
-            "Start Renux Rust Discord on login",
-            "Open Discord with Renux Rust Discord when you sign in to your computer.",
+            "Start Renuxcord RUST on login",
+            "Open Discord with Renuxcord RUST when you sign in to your computer.",
             config.auto_start,
             |config, on| config.auto_start = on,
          ),

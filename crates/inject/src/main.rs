@@ -8,7 +8,7 @@
 //! code. Quit Discord first: a second instance hands off to the running one
 //! and exits.
 //!
-//! Renux Rust Discord never downloads code. Without a DLL argument, a launcher
+//! Renuxcord RUST never downloads code. Without a DLL argument, a launcher
 //! started from where it was built copies itself and the `phoenix.dll` built
 //! beside it into `%LOCALAPPDATA%\Sunbird` (the folder name the runtime looks
 //! for) and adds Start Menu and Desktop shortcuts; later starts use those
@@ -87,7 +87,7 @@ mod windows {
    }
 
    /// What message boxes and the install picker are titled.
-   const TITLE: &str = "Renux Rust Discord";
+   const TITLE: &str = "Renuxcord RUST";
 
    const CREATE_SUSPENDED: u32 = 0x4;
    const MEM_COMMIT_RESERVE: u32 = 0x3000;
@@ -146,7 +146,11 @@ mod windows {
    #[link(name = "advapi32")]
    unsafe extern "system" {
       fn RegDeleteKeyValueW(key: isize, sub_key: *const u16, value: *const u16) -> i32;
+      fn RegDeleteKeyW(key: isize, sub_key: *const u16) -> i32;
    }
+
+   /// The Apps & features entry `installer/RenuxcordRustInstaller.cs` writes.
+   const UNINSTALL_KEY: &str = r"Software\Microsoft\Windows\CurrentVersion\Uninstall\RenuxcordRUST";
 
    #[link(name = "user32")]
    unsafe extern "system" {
@@ -542,7 +546,7 @@ mod windows {
       }
       apps.iter().position(|app| {
          ask(&format!(
-            "Renux Rust Discord found {} Discord Phoenix installs.\n\nStart Renux Rust Discord with the one in {}? No \
+            "Renuxcord RUST found {} Discord Phoenix installs.\n\nStart Renuxcord RUST with the one in {}? No \
              offers the next one.",
             apps.len(),
             app.display()
@@ -581,10 +585,10 @@ mod windows {
          .map(|(text, id)| TaskButton { id, text: text.as_ptr() })
          .collect();
       let title = wide(TITLE);
-      let instruction = wide("Which Discord should Renux Rust Discord start?");
+      let instruction = wide("Which Discord should Renuxcord RUST start?");
       let content = wide(
-         "Renux Rust Discord found more than one Discord Phoenix install and starts the one you pick from \
-          now on. Run the Renux Rust Discord installer again to switch.",
+         "Renuxcord RUST found more than one Discord Phoenix install and starts the one you pick from \
+          now on. Run the Renuxcord RUST installer again to switch.",
       );
       let config = TaskConfig {
          size: size_of::<TaskConfig>().try_into().unwrap_or(u32::MAX),
@@ -651,7 +655,7 @@ mod windows {
 
    fn named_channel(name: &str) -> misstep::Result<Channel> {
       Channel::parse(name).with_context(|| {
-         format!("There is no Renux Rust Discord channel named {name:?}. Use stable or prerelease.")
+         format!("There is no Renuxcord RUST channel named {name:?}. Use stable or prerelease.")
       })
    }
 
@@ -673,7 +677,7 @@ mod windows {
          Err(err) if err.kind() == io::ErrorKind::NotFound => String::new(),
          // Saving would drop the file's other settings unseen.
          Err(err) if asked.is_some() => {
-            misstep::bail!("Renux Rust Discord couldn't read {}: {err}", path.display());
+            misstep::bail!("Renuxcord RUST couldn't read {}: {err}", path.display());
          },
          Err(_) => return Ok(Channel::default()),
       };
@@ -686,7 +690,7 @@ mod windows {
          fs::create_dir_all(path.parent().unwrap_or(local))
             .and_then(|()| fs::write(&fresh, with_channel(&conf, asked)))
             .and_then(|()| fs::rename(&fresh, &path))
-            .with_context(|| format!("Renux Rust Discord couldn't save its channel in {}.", path.display()))?;
+            .with_context(|| format!("Renuxcord RUST couldn't save its channel in {}.", path.display()))?;
       }
       Ok(asked)
    }
@@ -723,7 +727,11 @@ mod windows {
       let asked = asked_channel(&mut args, channel_var.as_deref())?;
       let asked_app = discord_arg(&mut args)?;
       if args.peek().is_some_and(|arg| arg == "--uninstall") {
-         uninstall(&local, &home, asked_app.as_deref());
+         if !hand_over_uninstall(&home)? {
+            // The installer and Apps & features' quiet uninstall report the result themselves.
+            let quiet = env::args_os().any(|arg| arg == "--quiet");
+            uninstall(&local, &home, asked_app.as_deref(), quiet);
+         }
          return Ok(());
       }
       let installing = !same_file(&env::current_exe()?, &home.join("sunbird.exe"));
@@ -760,7 +768,7 @@ mod windows {
          install(&local, &home, &app, asked)?
       };
       let dll = dll.canonicalize().context(
-         "Renux Rust Discord couldn't find its phoenix.dll. Run the launcher you built, from the \
+         "Renuxcord RUST couldn't find its phoenix.dll. Run the launcher you built, from the \
           folder that holds the phoenix.dll built with it, to install both again.",
       )?;
       args.next_if(|arg| arg == "--");
@@ -774,13 +782,13 @@ mod windows {
          let with_sunbird = open.iter().any(|&(_, pid)| has_module(pid, dll_name));
          let restart = if no_runtime {
             ask(
-               "Discord is already running.\n\nRestart it without the Renux Rust Discord plugin runtime? A \
+               "Discord is already running.\n\nRestart it without the Renuxcord RUST plugin runtime? A \
                 call you are in will end.",
             )
          } else {
             !with_sunbird
                && ask(
-                  "Discord is already running without Renux Rust Discord.\n\nRestart it with Renux Rust Discord? A call \
+                  "Discord is already running without Renuxcord RUST.\n\nRestart it with Renuxcord RUST? A call \
                    you are in will end.",
                )
          };
@@ -814,7 +822,7 @@ mod windows {
       let exe = crate::discord::client(&app).unwrap_or(exe);
       set_restart_env(&launcher, explicit.as_ref().map(|_| dll.as_path()), no_runtime);
       launch(&exe, &app, &dll, &args).context(
-         "Renux Rust Discord couldn't start Discord. If an antivirus blocked it, allow Renux Rust Discord and open it \
+         "Renuxcord RUST couldn't start Discord. If an antivirus blocked it, allow Renuxcord RUST and open it \
           again.",
       )
    }
@@ -826,12 +834,12 @@ mod windows {
       }
       if crate::discord::client(app).is_some() {
          misstep::bail!(
-            "{} holds the Electron Discord app. Renux Rust Discord runs on Discord Phoenix only.",
+            "{} holds the Electron Discord app. Renuxcord RUST runs on Discord Phoenix only.",
             app.display()
          );
       }
       misstep::bail!(
-         "Discord Phoenix is not installed in {}. Install it first, then open Renux Rust Discord again.",
+         "Discord Phoenix is not installed in {}. Install it first, then open Renuxcord RUST again.",
          app.display()
       );
    }
@@ -979,17 +987,17 @@ mod windows {
          let built = me.with_file_name("phoenix.dll");
          if !built.is_file() {
             misstep::bail!(
-               "Renux Rust Discord needs the phoenix.dll built with this launcher, next to it \
+               "Renuxcord RUST needs the phoenix.dll built with this launcher, next to it \
                 ({}).\n\nBuild both with: cargo build --release -p phoenix-loader -p \
                 phoenix-inject",
                built.display()
             );
          }
          copy_over(&me, &launcher).with_context(|| {
-            format!("Renux Rust Discord couldn't install itself into {}.", home.display())
+            format!("Renuxcord RUST couldn't install itself into {}.", home.display())
          })?;
          copy_over(&built, &dll).with_context(|| {
-            format!("Renux Rust Discord couldn't install phoenix.dll into {}.", home.display())
+            format!("Renuxcord RUST couldn't install phoenix.dll into {}.", home.display())
          })?;
          // An upstream Sunbird install may have left its own loader version.
          let _ = fs::remove_file(home.join("version.txt"));
@@ -1072,11 +1080,36 @@ mod windows {
          .is_some_and(|(a, b)| a == b)
    }
 
+   /// An uninstall started from the installed launcher, as Apps & features
+   /// starts it, can't delete its own running file. A copy in `%TEMP%` takes
+   /// over once this process has exited. True when it did.
+   fn hand_over_uninstall(home: &Path) -> misstep::Result<bool> {
+      let me = env::current_exe()?;
+      let inside = me
+         .canonicalize()
+         .ok()
+         .zip(home.canonicalize().ok())
+         .is_some_and(|(me, home)| me.starts_with(home));
+      if !inside {
+         return Ok(false);
+      }
+      let pid = std::process::id();
+      let copy = env::temp_dir().join(format!("renuxcord-rust-uninstall-{pid}.exe"));
+      fs::copy(&me, &copy).context("Renuxcord RUST couldn't prepare its uninstaller.")?;
+      Command::new(&copy)
+         .arg("--wait-pid")
+         .arg(pid.to_string())
+         .args(env::args_os().skip(1))
+         .spawn()
+         .context("Renuxcord RUST couldn't start its uninstaller.")?;
+      Ok(true)
+   }
+
    /// Removes the shortcuts and `home`. Files a running Discord or launcher
    /// still holds stay until they exit, and the user is told so. Discord's
    /// shortcuts go back to the install `asked` names, else the saved one,
    /// else the official installer's.
-   fn uninstall(local: &Path, home: &Path, asked: Option<&Path>) {
+   fn uninstall(local: &Path, home: &Path, asked: Option<&Path>, quiet: bool) {
       /// `HKEY_CURRENT_USER`, a sign-extended predefined handle.
       const HKEY_CURRENT_USER: isize = 0x8000_0001_u32.cast_signed() as isize;
       let app = asked
@@ -1084,24 +1117,28 @@ mod windows {
          .or_else(|| saved_app(home))
          .unwrap_or_else(|| default_app(local));
       let _ = crate::shortcuts::sync(&app, &home.join("sunbird.exe"), true);
-      // SAFETY: both strings are NUL-terminated and outlive the call. A
-      // value that isn't there is not an error worth reporting.
+      // SAFETY: the strings are NUL-terminated and outlive the calls. A value
+      // or key that isn't there is not an error worth reporting.
       unsafe {
          RegDeleteKeyValueW(
             HKEY_CURRENT_USER,
             wide(r"Software\Microsoft\Windows\CurrentVersion\Run").as_ptr(),
             wide("Sunbird").as_ptr(),
          );
+         RegDeleteKeyW(HKEY_CURRENT_USER, wide(UNINSTALL_KEY).as_ptr());
       }
       match fs::remove_dir_all(home) {
          Err(err) if err.kind() != io::ErrorKind::NotFound => {
-            alert(&format!(
-               "The shortcuts are removed, but {} could not be deleted ({err}). Quit Discord and \
-                delete it.",
-               home.display()
-            ));
+            if !quiet {
+               alert(&format!(
+                  "The shortcuts are removed, but {} could not be deleted ({err}). Quit Discord \
+                   and delete it.",
+                  home.display()
+               ));
+            }
          },
-         _ => alert("Renux Rust Discord is uninstalled. Discord itself was not changed."),
+         _ if quiet => {},
+         _ => alert("Renuxcord RUST is uninstalled. Discord itself was not changed."),
       }
    }
 
@@ -1130,11 +1167,11 @@ mod windows {
             Ok(())
          }
          let err = install()
-            .context("Renux Rust Discord couldn't install phoenix.dll.")
+            .context("Renuxcord RUST couldn't install phoenix.dll.")
             .unwrap_err();
          assert_eq!(
             super::describe(&err),
-            "Renux Rust Discord couldn't install phoenix.dll.\n\nDetails: copying phoenix.dll: \
+            "Renuxcord RUST couldn't install phoenix.dll.\n\nDetails: copying phoenix.dll: \
              access denied"
          );
          let bare: misstep::Report = std::io::Error::other("no context").into();

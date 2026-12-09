@@ -100,6 +100,6 @@
 !web/plugins/platform-indicators/*.svg
 !web/plugins/platform-indicators/*.png
 
-# Renux Rust Discord build output
+# Renuxcord RUST build output
 /dist/
 /target/

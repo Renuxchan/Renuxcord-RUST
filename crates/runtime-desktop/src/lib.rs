@@ -1295,18 +1295,18 @@ impl Platform for Desktop {
             safe_mode::Reason::Unclean => "Discord crashed or froze twice in a row.",
          };
          phoenix_ui_desktop::notify(
-            "Renux Rust Discord safe mode",
+            "Renuxcord RUST safe mode",
             Some(&format!(
                "{why} Plugins are off for this start. Restart Discord to load them again."
             )),
          );
       } else {
          let ready_body = format!(
-            "Open User Settings -> RenuxRD, or press {} for DevTools",
+            "Open User Settings -> Renuxcord RUST, or press {} for DevTools",
             phoenix_ui_desktop::DEVTOOLS_SHORTCUT
          );
          if phoenix_runtime::first_time("ready-notice", &ready_body) {
-            phoenix_ui_desktop::notify("Renux Rust Discord ready", Some(&ready_body));
+            phoenix_ui_desktop::notify("Renuxcord RUST ready", Some(&ready_body));
          }
       }
       std::thread::spawn(discord_version::check);
@@ -1391,29 +1391,29 @@ impl Platform for Desktop {
                   && !loader_is_installed(version)
                {
                   parts.push(format!(
-                     "Renux Rust Discord {version} did not apply: {}",
+                     "Renuxcord RUST {version} did not apply: {}",
                      why.describe()
                   ));
                } else {
                   let hint = if loader_is_installed(version) {
                      "restart to apply"
                   } else if recovery::installs_loader() {
-                     "apply in Renux Rust Discord Settings"
+                     "apply in Renuxcord RUST Settings"
                   } else {
                      "restart to update"
                   };
-                  parts.push(format!("Renux Rust Discord {version} ({hint})"));
+                  parts.push(format!("Renuxcord RUST {version} ({hint})"));
                }
             }
             if !update.plugins.is_empty() {
                parts.push(format!("plugins: {}", update.plugins.join(", ")));
             }
             let body = if parts.is_empty() {
-               "Open Settings -> RenuxRD".to_owned()
+               "Open Settings -> Renuxcord RUST".to_owned()
             } else {
                parts.join(" · ")
             };
-            phoenix_ui_desktop::notify("Renux Rust Discord update available", Some(&body));
+            phoenix_ui_desktop::notify("Renuxcord RUST update available", Some(&body));
          },
          Notice::PluginsUpdated(names) if !names.is_empty() => {
             let body = format!("Reloaded: {}", names.join(", "));
@@ -1587,7 +1587,7 @@ impl Platform for Desktop {
          ("Patches", patches),
       ];
       if config::load().developer_mode {
-         info.push(("Renux Rust Discord developer mode", "on".to_owned()));
+         info.push(("Renuxcord RUST developer mode", "on".to_owned()));
       }
       info
    }
@@ -1613,7 +1613,7 @@ impl Platform for Desktop {
             }
          })
          .collect();
-      let title = title.unwrap_or("Renux Rust Discord").to_owned();
+      let title = title.unwrap_or("Renuxcord RUST").to_owned();
       let picked = modal::ask(title, body, items, Duration::from_secs(600));
       Ok(u32::try_from(picked).ok())
    }
@@ -1896,7 +1896,7 @@ fn dialog(body: &[u8], sheet: bool) -> remote::Reply {
          },
       );
    }
-   let title = request.title.unwrap_or_else(|| "Renux Rust Discord".to_owned());
+   let title = request.title.unwrap_or_else(|| "Renuxcord RUST".to_owned());
    let index = modal::ask(title, content, options, Duration::from_secs(120));
    remote::ok_json(&DialogAnswer { index })
 }
@@ -1939,12 +1939,12 @@ fn update_is_staged(update: &phoenix_runtime::update::Update) -> bool {
 }
 
 fn restart_after_update() {
-   let Some(slot) = phoenix_runtime::update::begin("Restarting Renux Rust Discord...") else {
+   let Some(slot) = phoenix_runtime::update::begin("Restarting Renuxcord RUST...") else {
       return;
    };
    std::thread::spawn(move || {
       if let Err(err) = recovery::restart() {
-         let msg = format!("Couldn't restart Renux Rust Discord: {err}");
+         let msg = format!("Couldn't restart Renuxcord RUST: {err}");
          slot.finish(Some(msg.clone()));
          phoenix_ui_desktop::toast(&msg);
       }
@@ -1958,12 +1958,12 @@ fn install_update(
 ) -> Result<String, String> {
    use phoenix_runtime::update;
 
-   let ready = format!("Updated to Renux Rust Discord {version}. Restart Renux Rust Discord to apply.");
+   let ready = format!("Updated to Renuxcord RUST {version}. Restart Renuxcord RUST to apply.");
    if update_is_staged(update) {
       return Ok(ready);
    }
    if !loader_is_installed(version) {
-      slot.step(format!("Downloading Renux Rust Discord {version}..."));
+      slot.step(format!("Downloading Renuxcord RUST {version}..."));
       recovery::install_loader(version, update)?;
       *INSTALLED_UPDATE
          .lock()
@@ -1995,8 +1995,8 @@ fn install_update(
       ready
    } else {
       format!(
-         "Updated loader to Renux Rust Discord {version}, but failed to stage {} plugin(s) ({}). Restart \
-          Renux Rust Discord to apply.",
+         "Updated loader to Renuxcord RUST {version}, but failed to stage {} plugin(s) ({}). Restart \
+          Renuxcord RUST to apply.",
          failed_plugins.len(),
          failed_plugins.join("; ")
       )

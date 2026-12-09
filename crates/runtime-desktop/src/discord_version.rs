@@ -68,11 +68,11 @@ pub fn check() {
    if dismissed(&supported) {
       return;
    }
-   let body = format!("Running {installed}, Renux Rust Discord is tested with {supported}. {advice}");
+   let body = format!("Running {installed}, Renuxcord RUST is tested with {supported}. {advice}");
    let actions = actions(prerelease, installable.as_ref(), supported);
    // Stays until closed, and comes back each start until it is dismissed.
    let notice = Notice {
-      source: "Renux Rust Discord".to_owned(),
+      source: "Renuxcord RUST".to_owned(),
       title: title.to_owned(),
       body: Some(body.clone()),
       accent: Some(WARNING),
@@ -98,14 +98,14 @@ fn wording(
    match order {
       Some(Ordering::Greater) if prerelease => {
          (
-            "Discord is newer than Renux Rust Discord Stable supports",
+            "Discord is newer than Renuxcord RUST Stable supports",
             if installable {
                format!(
-                  "Renux Rust Discord Prerelease is tested with this build. Switch to it, or install \
+                  "Renuxcord RUST Prerelease is tested with this build. Switch to it, or install \
                    Discord {supported} to stay on Stable."
                )
             } else {
-               "Renux Rust Discord Prerelease is tested with this build. Switch to it to keep every \
+               "Renuxcord RUST Prerelease is tested with this build. Switch to it to keep every \
                 feature on."
                   .to_owned()
             },
@@ -113,7 +113,7 @@ fn wording(
       },
       Some(Ordering::Less) => {
          (
-            "Discord is older than Renux Rust Discord supports",
+            "Discord is older than Renuxcord RUST supports",
             if installable {
                format!("Install Discord {supported} to update it.")
             } else {
@@ -123,7 +123,7 @@ fn wording(
       },
       Some(Ordering::Greater) => {
          (
-            "Discord is newer than Renux Rust Discord supports",
+            "Discord is newer than Renuxcord RUST supports",
             if installable {
                format!(
                   "Some features may not work on this build. Install Discord {supported} to go \
@@ -136,7 +136,7 @@ fn wording(
       },
       Some(Ordering::Equal) | None => {
          (
-            "Discord is not a build Renux Rust Discord supports",
+            "Discord is not a build Renuxcord RUST supports",
             "Some features may not work.".to_owned(),
          )
       },

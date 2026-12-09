@@ -543,19 +543,19 @@ fn start_status_item() {
          class(c"NSImage"),
          sel(c"imageWithSystemSymbolName:accessibilityDescription:"),
          ns_string("bird"),
-         ns_string("Renux Rust Discord"),
+         ns_string("Renuxcord RUST"),
       );
       if image.is_null() {
-         send_id(button, sel(c"setTitle:"), ns_string("Renux Rust Discord"));
+         send_id(button, sel(c"setTitle:"), ns_string("Renuxcord RUST"));
       } else {
          send_id(button, sel(c"setImage:"), image);
       }
-      send_id(button, sel(c"setToolTip:"), ns_string("Renux Rust Discord"));
+      send_id(button, sel(c"setToolTip:"), ns_string("Renuxcord RUST"));
 
       let menu = send_id(
          send(class(c"NSMenu"), sel(c"alloc")),
          sel(c"initWithTitle:"),
-         ns_string("Renux Rust Discord"),
+         ns_string("Renuxcord RUST"),
       );
       for (at, entry) in TrayAction::MENU.iter().enumerate() {
          let menu_item = entry.map_or_else(

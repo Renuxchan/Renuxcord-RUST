@@ -72,7 +72,7 @@ const MAX_CLOSURE: usize = 0x40;
 
 /// The Sunbird category's key and label in the sidebar.
 const SECTION_KEY: &CStr = c"SUNBIRD_SETTINGS_SECTION";
-const SECTION_TEXT: &CStr = c"Renux Rust Discord Settings";
+const SECTION_TEXT: &CStr = c"Renuxcord RUST Settings";
 
 /// `host::section`'s render shape.
 type RenderFn = unsafe extern "C" fn(
@@ -299,7 +299,7 @@ pub fn install(image: &Image<'static>, ix: &crate::located::LazyIndex<'_>) {
    };
    if install_entry(image, ix, page_offset) {
       let _ = MODE.set(Mode::Entry);
-      log::info!("desktop settings: Renux Rust Discord has its own entry, page {PHOENIX_PAGE} stays Phoenix");
+      log::info!("desktop settings: Renuxcord RUST has its own entry, page {PHOENIX_PAGE} stays Phoenix");
    } else {
       relabel(image, ix);
    }
@@ -315,7 +315,7 @@ fn found<T>(result: Found<T>) -> Option<T> {
 /// Falls back to page 24 as Sunbird: its `Phoenix` name and the `PHOENIX` that
 /// ends its id replaced in place.
 fn relabel(image: &Image<'static>, ix: &crate::located::LazyIndex<'_>) {
-   const NAME: &[u8] = b"RenuxRD";
+   const NAME: &[u8] = b"RnxRUST";
    const SUFFIX: &[u8] = b"SUNBIRD";
    const _: () = assert!(NAME.len() == b"Phoenix".len());
    const _: () = assert!(SUFFIX.len() == b"PHOENIX".len());
@@ -336,7 +336,7 @@ fn relabel(image: &Image<'static>, ix: &crate::located::LazyIndex<'_>) {
    match written {
       Ok(()) => {
          let _ = MODE.set(Mode::TakeOver);
-         log::info!("desktop settings: page {PHOENIX_PAGE} is Renux Rust Discord");
+         log::info!("desktop settings: page {PHOENIX_PAGE} is Renuxcord RUST");
       },
       Err(err) => log::warn!("desktop settings: relabel failed: {err}"),
    }
@@ -528,9 +528,9 @@ fn install_entry(
       rows.push
    );
    if !hook_unselect(image, ix, &rows) {
-      log::warn!("desktop settings: the active page stays selected beside Renux Rust Discord");
+      log::warn!("desktop settings: the active page stays selected beside Renuxcord RUST");
    } else if !hook_title(image, ix, page_offset) {
-      log::warn!("desktop settings: the active page's title stays beside Renux Rust Discord");
+      log::warn!("desktop settings: the active page's title stays beside Renuxcord RUST");
    }
    true
 }
@@ -539,7 +539,7 @@ fn install_entry(
 /// own row, which changes no page under Sunbird, closes it too.
 fn hook_select(image: &Image<'static>, ix: &crate::located::LazyIndex<'_>, select: usize) {
    if found(ix.hookable(select)).is_none() {
-      log::warn!("desktop settings: page 24's own row stays under Renux Rust Discord");
+      log::warn!("desktop settings: page 24's own row stays under Renuxcord RUST");
       return;
    }
    // SAFETY: runs from `prepare` before Discord's threads; the detour forwards

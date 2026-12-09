@@ -1,6 +1,8 @@
-# Renux Rust Discord
+# Renuxcord RUST
 
-A security-hardened fork of [Sunbird](https://github.com/sunbird-tools/sunbird) that you build and run yourself. It keeps upstream's plugins and features. The `main` branch mirrors upstream, and this branch, `renux-rust-discord`, holds the changes below.
+The Renuxcord mod for **Discord Phoenix**, Discord's new native app. It's a security-hardened fork of [Sunbird](https://github.com/sunbird-tools/sunbird) that you build and run yourself, and it keeps upstream's plugins and features. Using regular Discord? You want **[Renuxcord](https://github.com/Renuxchan/Renuxcord)** instead. The `main` branch mirrors upstream, and this branch, `renuxcord-rust`, holds the changes below.
+
+**Install on Windows:** run `RenuxcordRUST-Setup.exe`, then press **Install**. Install Discord Phoenix first. The setup holds everything it installs, so it downloads nothing. It adds Start menu and desktop shortcuts, and lists Renuxcord RUST in **Settings › Apps** so you can uninstall it there. It isn't code-signed, so Windows SmartScreen or your antivirus may warn about it.
 
 **What this fork changes**
 
@@ -19,7 +21,13 @@ A security-hardened fork of [Sunbird](https://github.com/sunbird-tools/sunbird) 
 cargo build --release -p phoenix-loader -p phoenix-inject
 ```
 
-Then run `target\release\phoenix-inject.exe` once from that folder, with `phoenix.dll` beside it. It installs both to `%LOCALAPPDATA%\Sunbird` and adds "Renux Rust Discord" shortcuts. Remove everything with `%LOCALAPPDATA%\Sunbird\sunbird.exe --uninstall`.
+Then build the installer from those two files. It uses the C# compiler that ships with Windows and writes `dist\RenuxcordRUST-Setup.exe`:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File installer/build.ps1
+```
+
+Or skip the installer: run `target\release\phoenix-inject.exe` once from that folder, with `phoenix.dll` beside it. It installs both to `%LOCALAPPDATA%\Sunbird` and adds "Renuxcord RUST" shortcuts. Either way, uninstall from **Settings › Apps** or with `%LOCALAPPDATA%\Sunbird\sunbird.exe --uninstall`.
 
 Still true of this fork: it bypasses Discord's access gate and client checks, which is against Discord's terms. The Android patcher still signs with the public key in `crates/patcher/keys/`. The upstream README follows.
 

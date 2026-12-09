@@ -807,7 +807,7 @@ pub trait Platform: Sync {
    /// How the user gets a newer loader when [`Self::loader_updates`] is
    /// [`LoaderUpdates::ByHand`].
    fn loader_update_hint(&self) -> &'static str {
-      "restart Renux Rust Discord to update"
+      "restart Renuxcord RUST to update"
    }
 
    /// Installs the site's loader `version`, with `update`'s plugins, and

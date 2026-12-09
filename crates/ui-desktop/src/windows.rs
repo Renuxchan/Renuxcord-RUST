@@ -445,7 +445,7 @@ unsafe fn add_tray_icon(hwnd: *mut c_void, icon: *mut c_void) -> bool {
    let mut nid = empty_nid(hwnd);
    nid.u_flags = NIF_MESSAGE | NIF_ICON | NIF_TIP;
    nid.h_icon = icon;
-   fill_wide(&mut nid.sz_tip, "Renux Rust Discord — Click for DevTools");
+   fill_wide(&mut nid.sz_tip, "Renuxcord RUST — Click for DevTools");
    // SAFETY: `hwnd` and `icon` are live Win32 handles on the tray thread.
    unsafe { Shell_NotifyIconW(NIM_ADD, &raw mut nid) != 0 }
 }
@@ -1164,7 +1164,7 @@ fn utf16_text(units: &[u16]) -> String {
 fn installed_launcher() -> Result<PathBuf, Error> {
    launcher().ok_or_else(|| {
       Error::Platform {
-         message: "the Renux Rust Discord launcher is not installed".to_owned(),
+         message: "the Renuxcord RUST launcher is not installed".to_owned(),
       }
    })
 }
@@ -1525,7 +1525,7 @@ mod toast {
    fn notifier() -> Option<Com> {
       static REGISTERED: OnceLock<bool> = OnceLock::new();
       let registered = *REGISTERED.get_or_init(|| {
-         super::write_value(APP_KEY, "DisplayName", Some("Renux Rust Discord"))
+         super::write_value(APP_KEY, "DisplayName", Some("Renuxcord RUST"))
             .inspect_err(|err| log::info!("toast: {err}"))
             .is_ok()
       });

@@ -29,7 +29,7 @@ fn main() {
    winres::embed(
       winres::Kind::App,
       "sunbird.exe",
-      "Renux Rust Discord launcher for Discord Phoenix",
+      "Renuxcord RUST launcher for Discord Phoenix",
       Some(MANIFEST),
    );
 }

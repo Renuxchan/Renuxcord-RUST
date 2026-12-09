@@ -556,7 +556,7 @@ fn fetch_pinned_entry() -> Result<Option<ManifestEntry>, String> {
       return Ok(None);
    };
    Ok(Some(ManifestEntry {
-      label:   format!("Pinned {} (Renux Rust Discord supported)", distro.version),
+      label:   format!("Pinned {} (Renuxcord RUST supported)", distro.version),
       channel: "pinned".to_owned(),
       version: distro.version,
       url:     distro.url,
@@ -774,7 +774,7 @@ fn staging() -> Result<PathBuf, String> {
 #[cfg(target_os = "linux")]
 fn staging() -> Result<PathBuf, String> {
    let root = managed_root()
-      .ok_or("Renux Rust Discord can only update a Discord installed with install-discord.sh")?;
+      .ok_or("Renuxcord RUST can only update a Discord installed with install-discord.sh")?;
    let mut dir = root.into_os_string();
    dir.push(".update");
    Ok(PathBuf::from(dir))
@@ -954,7 +954,7 @@ pub fn describe(state: &State) -> (String, Option<f32>) {
    match state {
       State::Unchecked | State::Checking => {
          (
-            "Checking for the Discord build Renux Rust Discord supports...".to_owned(),
+            "Checking for the Discord build Renuxcord RUST supports...".to_owned(),
             None,
          )
       },
@@ -964,7 +964,7 @@ pub fn describe(state: &State) -> (String, Option<f32>) {
       State::Unmanaged => {
          (
             format!(
-               "{summary} Renux Rust Discord updates Discord when it was installed with `curl -fsSL \
+               "{summary} Renuxcord RUST updates Discord when it was installed with `curl -fsSL \
                 https://assets.sunbird.tools/plugins/install-discord.sh | sh`. An AppImage \
                 can't be updated in place."
             )

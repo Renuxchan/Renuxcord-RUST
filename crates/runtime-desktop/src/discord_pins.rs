@@ -145,18 +145,18 @@ impl Pins {
       };
       match installed {
          Some(installed) if self.is_tested(installed) => {
-            format!("Discord {installed} is installed, a build Renux Rust Discord {SUNBIRD} is tested with.")
+            format!("Discord {installed} is installed, a build Renuxcord RUST {SUNBIRD} is tested with.")
          },
          Some(installed) => {
             let kept = phoenix_runtime::update::kept_loader().map_or_else(String::new, |kept| {
-               format!(" Renux Rust Discord runs its {} loader on it.", kept.release)
+               format!(" Renuxcord RUST runs its {} loader on it.", kept.release)
             });
             format!(
-               "Discord {installed} is installed. Renux Rust Discord {SUNBIRD} is tested with {list}, so \
+               "Discord {installed} is installed. Renuxcord RUST {SUNBIRD} is tested with {list}, so \
                 some features may be off.{kept}"
             )
          },
-         None => format!("Renux Rust Discord {SUNBIRD} is tested with Discord {list}."),
+         None => format!("Renuxcord RUST {SUNBIRD} is tested with Discord {list}."),
       }
    }
 }
@@ -305,7 +305,7 @@ mod tests {
       let pins = pins(Some("0.1.0.2498"));
       assert_eq!(
          pins.summary(Some("0.1.0.2498")),
-         format!("Discord 0.1.0.2498 is installed, a build Renux Rust Discord {SUNBIRD} is tested with.")
+         format!("Discord 0.1.0.2498 is installed, a build Renuxcord RUST {SUNBIRD} is tested with.")
       );
       assert!(
          pins
@@ -314,7 +314,7 @@ mod tests {
       );
       assert_eq!(
          pins.summary(None),
-         format!("Renux Rust Discord {SUNBIRD} is tested with Discord 2.0.100825 and 0.1.0.2498.")
+         format!("Renuxcord RUST {SUNBIRD} is tested with Discord 2.0.100825 and 0.1.0.2498.")
       );
       assert_eq!(Pins::default().summary(None), "");
    }

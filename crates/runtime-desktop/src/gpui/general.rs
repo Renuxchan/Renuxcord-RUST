@@ -131,8 +131,8 @@ fn startup_card(b: &Builder) -> RawDiv {
       start_card,
       b.switch_row(
          "sunbird-auto-start",
-         "Start Renux Rust Discord on login",
-         Some("Open Discord with Renux Rust Discord when you sign in to your computer."),
+         "Start Renuxcord RUST on login",
+         Some("Open Discord with Renuxcord RUST when you sign in to your computer."),
          config.auto_start,
          Action::SetStartupSetting(|config, on| config.auto_start = on),
       ),
@@ -145,7 +145,7 @@ fn startup_card(b: &Builder) -> RawDiv {
          b.switch_row(
             "sunbird-start-minimized",
             "Start minimized on login",
-            Some("Open Discord in the system tray when Renux Rust Discord starts at Windows sign-in."),
+            Some("Open Discord in the system tray when Renuxcord RUST starts at Windows sign-in."),
             config.start_minimized,
             Action::SetStartupSetting(|config, on| config.start_minimized = on),
          ),
@@ -158,7 +158,7 @@ fn startup_card(b: &Builder) -> RawDiv {
             "Route Discord's shortcuts and links here",
             Some(
                "Point Discord's own shortcuts, discord:// links and its start-at-login entry at \
-                Renux Rust Discord, and keep them there.",
+                Renuxcord RUST, and keep them there.",
             ),
             config.take_over_discord,
             Action::SetStartupSetting(|config, on| config.take_over_discord = on),
@@ -193,7 +193,7 @@ fn startup_card(b: &Builder) -> RawDiv {
             "Patch Health",
             &format!(
                "Some features did not hook on this Discord build and are off: {names}. The rest \
-                of Renux Rust Discord works."
+                of Renuxcord RUST works."
             ),
          ),
       );
@@ -210,7 +210,7 @@ pub(super) fn updater_card(b: &Builder) -> RawDiv {
       card,
       b.action_row(
          "sunbird-updates",
-         "Renux Rust Discord Updates",
+         "Renuxcord RUST Updates",
          &desc,
          button,
          variant,
@@ -251,8 +251,8 @@ fn channel_row(b: &Builder) -> RawDiv {
    let desc = match (&gate, chosen, active) {
       (Gate::Checking, ..) => "Checking which Discord build Prerelease needs...".to_owned(),
       (_, Channel::Stable, Channel::Stable) => {
-         "Get Renux Rust Discord builds from the prerelease branch before they reach a release. They can \
-          break: if one won't start, run Renux Rust Discord's installer or launcher with --channel stable."
+         "Get Renuxcord RUST builds from the prerelease branch before they reach a release. They can \
+          break: if one won't start, run Renuxcord RUST's installer or launcher with --channel stable."
             .to_owned()
       },
       (_, Channel::Prerelease, Channel::Prerelease) => {
@@ -301,7 +301,7 @@ fn channel_row(b: &Builder) -> RawDiv {
          "sunbird-channel-restart",
          "Restart Needed",
          &format!(
-            "The launcher fetches Renux Rust Discord from {} when it starts Discord again.",
+            "The launcher fetches Renuxcord RUST from {} when it starts Discord again.",
             chosen.label()
          ),
          "Restart Discord",
@@ -379,13 +379,13 @@ pub(super) fn confirm_developer_mode() {
    let page_id = Arc::new(OnceLock::<u64>::new());
    let close_id = Arc::clone(&page_id);
    let id = crate::modal::open_page(PageModalSpec {
-      title:    "Enable Renux Rust Discord Developer Mode?".to_owned(),
+      title:    "Enable Renuxcord RUST Developer Mode?".to_owned(),
       sections: vec![
          ModalSection::Text {
             title: Some("No support while enabled".to_owned()),
             text:  "Developer Mode unlocks unsupported tools such as installing unverified or \
                     older Discord builds from manifests. Builds installed this way can break \
-                    Renux Rust Discord patches or crash Discord.\n\nYou will not receive support while \
+                    Renuxcord RUST patches or crash Discord.\n\nYou will not receive support while \
                     Developer Mode is enabled."
                .to_owned(),
          },
@@ -458,7 +458,7 @@ fn discord_manifest_row(b: &Builder) -> RawDiv {
             b.action_row(
                "sunbird-discord-manifest-loading",
                "Discord Manifest Builds",
-               "Fetching live Discord manifests (canary, development, ptb, stable) and Renux Rust Discord's \
+               "Fetching live Discord manifests (canary, development, ptb, stable) and Renuxcord RUST's \
                 pinned build...",
                "Loading...",
                BtnVariant::Secondary,
@@ -659,7 +659,7 @@ fn discord_info_row(b: &Builder) -> Option<RawDiv> {
 fn server_row(b: &Builder) -> RawDiv {
    b.action_row(
       "sunbird-join-server",
-      "Renux Rust Discord Discord Server",
+      "Renuxcord RUST Discord Server",
       "Get help, report bugs, and follow new releases.",
       "Join Server",
       BtnVariant::Secondary,
@@ -683,8 +683,8 @@ fn update_state() -> (String, &'static str, BtnVariant, Action) {
          && crate::update_is_staged(&found)
       {
          return (
-            format!("Renux Rust Discord {version} is ready. Restart to apply it."),
-            "Restart Renux Rust Discord",
+            format!("Renuxcord RUST {version} is ready. Restart to apply it."),
+            "Restart Renuxcord RUST",
             BtnVariant::Primary,
             Action::RestartSunbird,
          );
@@ -696,7 +696,7 @@ fn update_state() -> (String, &'static str, BtnVariant, Action) {
          return (
             status.unwrap_or_else(|| {
                format!(
-                  "Renux Rust Discord {version} was installed, but the restart did not load it: {}.",
+                  "Renuxcord RUST {version} was installed, but the restart did not load it: {}.",
                   why.describe()
                )
             }),
@@ -722,7 +722,7 @@ fn update_state() -> (String, &'static str, BtnVariant, Action) {
                } else {
                   " (restart to update)"
                };
-               format!("Plugin updates ready: {plugins} · Renux Rust Discord {version} available{hint}")
+               format!("Plugin updates ready: {plugins} · Renuxcord RUST {version} available{hint}")
             },
          );
          return (
@@ -735,14 +735,14 @@ fn update_state() -> (String, &'static str, BtnVariant, Action) {
       if let Some(version) = found.loader {
          if crate::recovery::installs_loader() {
             return (
-               status.unwrap_or_else(|| format!("Renux Rust Discord {version} is available.")),
+               status.unwrap_or_else(|| format!("Renuxcord RUST {version} is available.")),
                "Apply Updates",
                BtnVariant::Primary,
                Action::ApplyUpdates,
             );
          }
          return (
-            format!("Renux Rust Discord {version} is available — restart Renux Rust Discord to update."),
+            format!("Renuxcord RUST {version} is available — restart Renuxcord RUST to update."),
             "Check for Updates",
             BtnVariant::Secondary,
             Action::CheckUpdates,
@@ -754,11 +754,11 @@ fn update_state() -> (String, &'static str, BtnVariant, Action) {
          development_note().map_or_else(
             || {
                format!(
-                  "Renux Rust Discord {RELEASE} is up to date (build {}).",
+                  "Renuxcord RUST {RELEASE} is up to date (build {}).",
                   update::VERSION
                )
             },
-            |note| format!("{note}. Renux Rust Discord {RELEASE} (build {}).", update::VERSION),
+            |note| format!("{note}. Renuxcord RUST {RELEASE} (build {}).", update::VERSION),
          )
       }),
       "Check for Updates",

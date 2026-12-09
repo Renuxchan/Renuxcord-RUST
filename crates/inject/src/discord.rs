@@ -209,12 +209,12 @@ fn swap(staged: &Path, app: &Path) -> misstep::Result<()> {
       }
       if !stuck.is_empty() {
          misstep::bail!(
-            "Renux Rust Discord couldn't install the Discord update ({err}) or put these files back, so \
+            "Renuxcord RUST couldn't install the Discord update ({err}) or put these files back, so \
              reinstall Discord: {}",
             stuck.join(", ")
          );
       }
-      misstep::bail!("Renux Rust Discord couldn't install the Discord update: {err}");
+      misstep::bail!("Renuxcord RUST couldn't install the Discord update: {err}");
    }
    // A helper Discord left running keeps its old copy until it exits.
    for old in moved.into_iter().filter_map(|(_, _, old)| old) {

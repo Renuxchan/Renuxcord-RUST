@@ -1,6 +1,6 @@
 [package]
 name = "phoenix-inject"
-description = "Renux Rust Discord launcher: starts Desktop Phoenix with the phoenix.dll you built"
+description = "Renuxcord RUST launcher: starts Desktop Phoenix with the phoenix.dll you built"
 edition.workspace = true
 license.workspace = true
 version.workspace = true

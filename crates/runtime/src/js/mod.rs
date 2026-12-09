@@ -523,7 +523,7 @@ impl Engine {
          .and_then(|source| {
             if let Some(min) = loaded.header.min_sunbird.as_deref().filter(|min| outdated(min)) {
                return Err(Error::Js(format!(
-                  "needs Renux Rust Discord {min}, update Renux Rust Discord first"
+                  "needs Renuxcord RUST {min}, update Renuxcord RUST first"
                )));
             }
             source
