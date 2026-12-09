@@ -53,7 +53,8 @@ $shown = @($index | Where-Object {
     $platforms.Count -eq 0 -or @($platforms | Where-Object { $_ -match '^(desktop|windows)' }).Count -gt 0
 })
 
-if (Test-Path $Out) { Remove-Item -Recurse -Force $Out }
+# Empties the folder rather than deleting it, which fails while a shell has it open.
+if (Test-Path $Out) { Get-ChildItem $Out -Force | Remove-Item -Recurse -Force }
 New-Item -ItemType Directory -Force (Join-Path $Out "plugins\platform-indicators") | Out-Null
 Copy-Item "site\*" $Out -Recurse
 $page = Join-Path $Out "index.html"
